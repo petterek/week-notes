@@ -1,5 +1,10 @@
 # 📜 Changelog
 
+### 2026-12-15 (v5.16)
+
+- **Importer notater:** velg én eller flere `.md`-filer fra datamaskinen og importer dem til ønsket uke i konteksten du har åpen. Importen overskriver ikke eksisterende notater.
+- **Verifisert:** 199 Playwright-tester passerer. `npm audit` rapporterer ingen kjente sårbarheter.
+
 ### 2026-11-26 (v5.15 — oppgaver fra møtenotater og komplett Markdown)
 - **Oppgaver fra referat og saksliste:** `{{Oppgavetekst}}` oppretter oppfølgingsoppgaver fra møteforekomstens referat og sakslistepunkter, med støtte for frist. Oppgavene knyttes til møtet, serien og eventuelt sakslistepunktet gjennom den felles editoren.
 - **Trygg lagring og nytt forsøk:** saksnotater konverteres og lagres når feltet mister fokus. Avslutning venter på sakslagring før referatet lagres og møtet lukkes. Feil beholder utkast og konverterte oppgavereferanser uten å opprette duplikater ved nytt forsøk.

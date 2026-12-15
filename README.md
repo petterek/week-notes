@@ -72,11 +72,9 @@ and [AGENTS.md](AGENTS.md) for the code map and contributor conventions.
 
 ## 📜 Changelog
 
-**v5.15 · 2026-11-26:** Task markers in meeting minutes and agenda notes
-create linked follow-up tasks, with safe retries and saves completed before
-closing. Queued and resolved series notes render full Markdown and readable
-task references.
-197 Playwright tests passing.
+**v5.16 · 2026-12-15:** Upload Markdown files from your computer on the
+Notes page. Choose a week in the current context; existing notes are never
+overwritten. 199 Playwright tests passing.
 
 [Complete release history](CHANGELOG.md).
 

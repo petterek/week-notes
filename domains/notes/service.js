@@ -2,6 +2,7 @@
  * NotesService — wraps note-related endpoints.
  *
  * POST   /api/save           {folder,file,content,append?,type?,…}  → save(data)
+ * POST   /api/notes/import   {week,files:[{name,content}]} → importFiles(week, files)
  * GET    /api/notes/:week/:file/render → renderHtml(week, file)
  * GET    /api/notes/:week/:file/raw    → raw(week, file)
  * GET    /api/notes/:week/:file/meta   → meta(week, file)
@@ -20,6 +21,7 @@ function noteUrl(week, file, suffix) {
 
 export const NotesService = {
     save:       (data)            => req('POST',   '/api/save', data),
+    importFiles: (week, files)    => req('POST',   '/api/notes/import', { week, files }),
     raw:        (week, file)      => req('GET',    noteUrl(week, file, '/raw'), undefined, 'text/plain'),
     renderHtml: async (week, file) => {
         const r = await req('GET', noteUrl(week, file, '/render'));

@@ -5,9 +5,13 @@
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 
 function decodeEntities(value) {
+    const codePoint = (digits, radix) => {
+        const code = parseInt(digits, radix);
+        return code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
+    };
     return value
-        .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16) || 0))
-        .replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10) || 0))
+        .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => codePoint(hex, 16))
+        .replace(/&#(\d+);?/g, (_, dec) => codePoint(dec, 10))
         .replace(/&colon;/gi, ':')
         .replace(/&(tab|newline);/gi, '');
 }
