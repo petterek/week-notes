@@ -614,8 +614,10 @@ do not retain a read-modify-write snapshot across another `await`.
   derived origins, live backlinks and note preview/edit links).
 - Release tag: `v5.14` → `4fb9d0b` (minutes saved before closing and a
   sticky, theme-aware meeting-instance header).
-- Latest release tag: `v5.15` → `01ad980` (linked tasks from minutes and
+- Release tag: `v5.15` → `01ad980` (linked tasks from minutes and
   agenda notes, safe retries and complete meeting-series Markdown).
+- Latest release tag: `v5.16` → `378f493` (Markdown note import from
+  local files into a chosen week).
 
 ---
 
