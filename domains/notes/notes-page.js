@@ -14,7 +14,7 @@
  * Events: none of its own. Click on a row navigates to /editor/<week>/<file>
  * via the SPA router (window.spaNavigate) when present, else full nav.
  */
-import { WNElement, html } from './_shared.js';
+import { WNElement, html, isoWeek } from './_shared.js';
 
 const TYPES = [
     { id: 'note',         label: 'Notat',         icon: '📝' },
@@ -45,6 +45,14 @@ const STYLES = `
         background: var(--surface); border: 1px solid var(--border);
         border-radius: 8px;
     }
+    .np-import fieldset {
+        display: flex; flex-wrap: wrap; align-items: end; gap: 12px;
+        margin: 0 0 8px; padding: 12px 16px;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    }
+    .np-import label { display: grid; gap: 4px; }
+    .np-import input { max-width: 100%; }
+    .np-import [role=status] { margin: 0 0 12px; }
     .np-filters label {
         display: flex; flex-direction: column; gap: 4px;
         font-size: 0.85em; color: var(--text-muted-warm);
@@ -113,6 +121,8 @@ class NotesPage extends WNElement {
         super();
         this._all = null;
         this._error = null;
+        this._importWeek = isoWeek(new Date());
+        this._importStatus = '';
         this._filters = {
             type: '',
             tags: new Set(),
@@ -146,6 +156,49 @@ class NotesPage extends WNElement {
         root.addEventListener('view', (e) => this._onCardEvent(e));
         root.addEventListener('edit', (e) => this._onCardEvent(e));
         root.addEventListener('delete', (e) => this._onCardEvent(e));
+        root.addEventListener('submit', (e) => {
+            if (e.target.matches('.np-import')) this._importNotes(e);
+        });
+    }
+
+    async _importNotes(event) {
+        event.preventDefault();
+        if (this._importing) return;
+        const form = event.target;
+        const fieldset = form.querySelector('fieldset');
+        const status = form.querySelector('[role=status]');
+        const selected = [...form.elements.markdown.files];
+        const week = form.elements.week.value;
+        this._importWeek = week;
+        this._importing = true;
+        fieldset.disabled = true;
+        status.textContent = this._importStatus = 'Importerer notater …';
+        try {
+            if (selected.length > 20) throw new Error('Velg opptil 20 filer om gangen.');
+            if (selected.reduce((sum, file) => sum + file.size, 0) > 2 * 1024 * 1024) {
+                throw new Error('Velg filer som til sammen er mindre enn 2 MB.');
+            }
+            const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+            const files = await Promise.all(selected.map(async file => {
+                if (!/\.md$/i.test(file.name)) throw new Error(`«${file.name}» har ikke filendelsen .md.`);
+                const bytes = await file.arrayBuffer();
+                try { return { name: file.name, content: decoder.decode(bytes) }; }
+                catch (error) {
+                    if (!(error instanceof TypeError)) throw error;
+                    throw new Error(`«${file.name}» er ikke kodet som UTF-8.`, { cause: error });
+                }
+            }));
+            const { notes } = await this.service.importFiles(week, files);
+            const count = notes.length;
+            this._importStatus = `${count} notat${count === 1 ? '' : 'er'} importert til ${week}.`;
+            this.invalidateAwait('all');
+            this.requestRender();
+        } catch (error) {
+            status.textContent = this._importStatus = `Kunne ikke importere: ${error.message}`;
+        } finally {
+            this._importing = false;
+            fieldset.disabled = false;
+        }
     }
 
     _onInput(e) {
@@ -169,7 +222,7 @@ class NotesPage extends WNElement {
             this._renderResults();
             return;
         }
-        const clear = e.composedPath().find(n => n.classList && n.classList.contains('np-clear'));
+        const clear = e.composedPath().find(n => n.hasAttribute?.('data-clear-filters'));
         if (clear) {
             this._filters = { type: '', tags: new Set(), weekFrom: '', weekTo: '', pinnedOnly: false };
             this.requestRender();
@@ -258,6 +311,21 @@ class NotesPage extends WNElement {
 
         return html`
             <h1 class="np-title">📚 Finn notater</h1>
+            ${typeof this.service.importFiles === 'function' ? html`
+                <form class="np-import">
+                    <fieldset>
+                        <legend>Importer fra datamaskinen</legend>
+                        <label>Uke for import
+                            <input name="week" type="week" value="${this._importWeek}" pattern="[0-9]{4}-W[0-9]{2}" placeholder="ÅÅÅÅ-WUU" required>
+                        </label>
+                        <label>Markdown-filer
+                            <input name="markdown" type="file" accept=".md" multiple required>
+                        </label>
+                        <button class="np-clear" type="submit">Importer notater</button>
+                    </fieldset>
+                    <p role="status">${this._importStatus}</p>
+                </form>
+            ` : ''}
             <div class="np-filters">
                 <label>
                     Type
@@ -281,7 +349,7 @@ class NotesPage extends WNElement {
                 </div>
                 <div class="np-actions">
                     <span class="np-count" data-count></span>
-                    <button type="button" class="np-clear">Nullstill filtre</button>
+                    <button type="button" class="np-clear" data-clear-filters>Nullstill filtre</button>
                 </div>
             </div>
             <div class="np-list" data-list></div>

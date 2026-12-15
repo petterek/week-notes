@@ -1,4 +1,7 @@
 'use strict';
+const { HttpError, readJsonBody, sendJson } = require('../../lib/http');
+const { importNotes } = require('../../lib/note-import');
+
 module.exports = function(deps) {
     const fs = require('fs');
     const path = require('path');
@@ -8,10 +11,24 @@ module.exports = function(deps) {
         _ctxCacheBucket, _loadWeekNotesMeta, clearMeetingNoteRef, clearTaskNoteRef, dataDir,
         deleteNoteMeta, escapeHtml, getDataContext, getContextThemes, getMdFiles, getNoteMeta, git,
         gitIsRepo, isoWeekToDateRange, linkMentions, loadResults, loadTasks, noteSnippet, preTaskMarkers,
-        readNoteCached, setNoteMeta,
+        readNoteCached, safeName, setNoteMeta,
     } = _core;
     return async function(req, res, ctx) {
         const { pathname, url } = ctx;
+    if (pathname === '/api/notes/import' && req.method === 'POST') {
+        if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+            return sendJson(res, 415, { ok: false, error: 'Send importen som JSON.' });
+        }
+        try {
+            const body = await readJsonBody(req, {}, 2 * 1024 * 1024);
+            const notes = importNotes(dataDir(), body, safeName);
+            return sendJson(res, 201, { notes });
+        } catch (error) {
+            if (!(error instanceof HttpError)) throw error;
+            return sendJson(res, error.status, { ok: false, error: error.message });
+        }
+    }
+
     const noteViewMatch = pathname.match(/^\/api\/notes\/([^/]+)\/([^/]+)\/render$/);
     if (noteViewMatch && req.method === 'GET') {
         const week = decodeURIComponent(noteViewMatch[1]);

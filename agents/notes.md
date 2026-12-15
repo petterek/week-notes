@@ -22,6 +22,7 @@ Freeform markdown notes, one folder per ISO week.
 | GET | `/editor/:week/:file.md` | Full-page editor (split pane, autosave) |
 | GET | `/present/:week/:file.md?style=...` | Reveal.js presentation (see `presentations.md`) |
 | POST | `/api/save` | Save body `{week, file, content}` |
+| POST | `/api/notes/import` | Import `{week, files: [{name, content}]}` into the current context |
 | GET | `/api/notes/:ctx/:file/render` | Server-side rendered HTML |
 | PUT | `/api/notes/:ctx/:file/meta` | Save metadata (pin/type/icon/tags) |
 | PUT | `/api/notes/:ctx/:file/pin` | Toggle pin shortcut |
@@ -32,6 +33,12 @@ Freeform markdown notes, one folder per ISO week.
 - Storage helpers: `loadNotesMeta`, `saveNotesMeta`, `getMdFiles` in
   `lib/core.js`, using strict/atomic primitives in `lib/collection-store.js`.
 - APIs: `routes/api/notes.js` and note-save handlers in `routes/api/misc.js`.
+- The Notes page uploads local UTF-8 `.md` files into a chosen ISO week.
+  `lib/note-import.js` validates the batch before writing, rejects literal
+  HTML and unsupported link schemes, reserves `summarize.md`, and uses
+  exclusive atomic writes with filename suffixes on collisions. Import
+  stores the source without converting markers, mutating related records,
+  or discarding editor recovery files.
 - Editor component: `domains/notes/note-editor.js`, mounted by
   `pages/editor.html`. `/editor` is a shared-manifest SPA shell;
   existing-note path guards and filename titles remain in `routes/pages.js`.

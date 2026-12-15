@@ -36,6 +36,13 @@ Hjemskjermen viser inneværende uke med notater, møter og oppgaver. På venstre
 
 På høyre side ligger **resultater** som rulles fram fra tidligere uker.
 
+## Importer notater
+
+På siden **Notater** velger du uka og én eller flere `.md`-filer under
+**Importer fra datamaskinen**. Velg **Importer notater** for å legge dem til
+i konteksten du har åpen. Importen overskriver ikke eksisterende notater.
+Filene må være i UTF-8 og kan ikke inneholde rå HTML.
+
 ## Oppgaver
 
 - Klikk avkrysningsboksen for å fullføre en oppgave (legg til valgfri kommentar)

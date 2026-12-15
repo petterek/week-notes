@@ -252,6 +252,10 @@ skipping the prompt must not undo the resolved outcome.
 
 ### Adding/moving a route
 
+The Notes page imports `.md` files through `POST /api/notes/import`. Files
+go into one ISO week in the captured context, without overwriting existing
+notes or running the interactive save side effects. See `agents/notes.md`.
+
 `openapi.json` is the API contract, not a generated storage-schema dump.
 Update its operations, request/response schemas and error statuses when
 changing an API. Preserve implemented wire formats (including task arrays,
