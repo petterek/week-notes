@@ -157,6 +157,10 @@ Per-week task list with comments, drag-reorder, merge, completion log.
   `saveTasks()` replaces a collection, not just visible records. Use a
   complete snapshot for mutations that must preserve deleted references;
   do not treat a filtered UI list as authoritative storage.
+- Task create/update/toggle and note-triggered completion retain tombstones
+  while returning only live tasks. MCP task writes use the normal create/update/toggle
+  routes and require approval plus a separate grant for new mention stubs.
+  Keep the approval hook after body parsing and before reading mutable data.
 - `data-tasktext` is escaped at render — when the user re-edits,
   unescape via `el.dataset.tasktext` (browser already decodes).
 - `order` is lazy: only set after first reorder. Sort fallback is

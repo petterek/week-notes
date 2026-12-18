@@ -27,6 +27,12 @@ export const SettingsService = {
     saveSettings:     (id, body)   => req('PUT', `/api/contexts/${enc(id)}/settings`, body),
     getMeetingTypes:  (id)         => req('GET', `/api/contexts/${enc(id)}/meeting-types`),
     saveMeetingTypes: (id, types)  => req('PUT', `/api/contexts/${enc(id)}/meeting-types`, { types }),
+    listMcpTokens:    (id)         => req('GET', `/api/contexts/${enc(id)}/mcp-tokens`),
+    generateMcpToken: (id, body)   => req('POST', `/api/contexts/${enc(id)}/mcp-tokens`, body),
+    updateMcpToken:   (id, tokenId, body) => req('PUT', `/api/contexts/${enc(id)}/mcp-tokens/${enc(tokenId)}`, body),
+    revokeMcpToken:   (id, tokenId) => req('DELETE', `/api/contexts/${enc(id)}/mcp-tokens/${enc(tokenId)}`),
+    listMcpApprovals: (id) => req('GET', `/api/contexts/${enc(id)}/mcp-approvals`),
+    decideMcpApproval: (id, requestId, decision) => req('POST', `/api/contexts/${enc(id)}/mcp-approvals/${enc(requestId)}`, { decision }),
 
     listThemes:  ()         => req('GET',    '/api/themes'),
     createTheme: (data)     => req('POST',   '/api/themes', data),

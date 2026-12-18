@@ -198,14 +198,31 @@ const STYLES = `
     .wh-row select, .wh-row input[type=text] { font-size: 0.88em; padding: 4px 6px; width: 100%; box-sizing: border-box; text-align: center; }
     .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; align-items: center; }
     .actions .status { color: var(--text-muted); font-size: 0.9em; margin-right: auto; }
-    button.save { padding: 8px 18px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--text-on-accent); font-weight: 600; cursor: pointer; font: inherit; }
-    button.save:hover { filter: brightness(0.95); }
+    button.save, button.mcp-primary { padding: 8px 18px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--text-on-accent); font-weight: 600; cursor: pointer; font: inherit; }
+    button.save:hover, button.mcp-primary:hover:not(:disabled) { filter: brightness(0.95); }
     .sp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border-soft); margin: 0 0 14px; flex-wrap: wrap; }
     .sp-tab-btn { background: transparent; border: none; border-bottom: 2px solid transparent; padding: 8px 14px; font-size: 0.92em; color: var(--text-muted-warm); cursor: pointer; margin-bottom: -1px; font: inherit; }
     .sp-tab-btn:hover { color: var(--text-strong); background: var(--surface-alt); }
     .sp-tab-btn.is-active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
     .sp-tab-panel { display: none; }
     .sp-tab-panel.is-active { display: block; }
+    .sp-tab-panel[data-panel="mcp"].is-active ~ .actions { display: none; }
+    .mcp-panel { overflow-wrap: anywhere; }
+    .mcp-panel fieldset { min-inline-size: 0; }
+    .mcp-panel input[type=text] { min-width: 0; width: 100%; box-sizing: border-box; }
+    .mcp-panel [name="name"] { max-width: 24rem; }
+    .mcp-permissions { border: 0; padding: 0; margin: 12px 0; }
+    .mcp-permissions legend { padding: 0; }
+    .mcp-options, .mcp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+    .mcp-options label { flex-direction: row; align-items: center; gap: 8px; color: var(--text-strong); min-height: 28px; }
+    .mcp-options input { margin: 0; flex: none; accent-color: var(--accent); }
+    .mcp-primary:disabled { opacity: 0.55; cursor: default; }
+    .mcp-secondary { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-strong); cursor: pointer; font: inherit; }
+    .mcp-secondary:hover { border-color: var(--accent); }
+    .mcp-panel [data-mcp-list] { list-style: none; padding: 0; }
+    .mcp-panel [data-mcp-list] li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; padding: 8px; border-radius: 6px; background: var(--surface-alt); }
+    .mcp-token-summary { flex: 1 1 14rem; min-width: 0; }
+    .mcp-panel [data-mcp-copy] { margin-top: 8px; }
     .tag-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 0; list-style: none; }
     .tag-list-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--surface-alt); border-radius: 6px; }
     .tag-list-item .tag-name { flex: 1; color: var(--text-strong); font-family: ui-monospace, monospace; font-size: 0.92em; }
@@ -1100,6 +1117,7 @@ class SettingsPage extends WNElement {
                 <button type="button" class="sp-tab-btn" data-tab="meetings">📅 Møter</button>
                 <button type="button" class="sp-tab-btn" data-tab="git">📦 Git</button>
                 <button type="button" class="sp-tab-btn" data-tab="indexes">🔍 Indekser</button>
+                <button type="button" class="sp-tab-btn" data-tab="mcp">MCP</button>
             </div>
             <div class="sp-tab-panel is-active" data-panel="general">
                 <fieldset>
@@ -1242,12 +1260,64 @@ class SettingsPage extends WNElement {
                     </div>
                 </fieldset>
             </div>
+            <div class="sp-tab-panel mcp-panel" data-panel="mcp">
+                <fieldset>
+                    <legend>MCP-tilgang</legend>
+                    <p>Gi en lokal MCP-klient tilgang til lagrede data i denne konteksten. Endringer må godkjennes her.</p>
+                    <p>Bruk <code>${escapeHtml(location.origin)}/mcp</code> med Streamable HTTP og Bearer-token.</p>
+                    <p data-mcp-status role="status"></p>
+                    <ul data-mcp-list aria-label="Aktive MCP-tokener"></ul>
+                    <form data-mcp-form>
+                        <fieldset data-mcp-controls disabled>
+                            <legend data-mcp-form-title>Nytt token</legend>
+                            <label>Tokennavn <input type="text" name="name" required maxlength="80"></label>
+                            <fieldset class="mcp-permissions">
+                                <legend>Tillatelser</legend>
+                                <div class="mcp-options">
+                                    <label><input type="checkbox" name="tool" value="search_notes"><span>Søk etter notater</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_note"><span>Les notater</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_tasks"><span>Les oppgaver</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_people"><span>Les personer</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_meetings"><span>Les møter</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_meeting_series"><span>Les møteserier</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_companies"><span>Les virksomheter</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_places"><span>Les steder</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_results"><span>Les resultater</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_teams"><span>Les team</span></label>
+                                    <label><input type="checkbox" name="tool" value="read_goals"><span>Les mål</span></label>
+                                    <label><input type="checkbox" name="tool" value="write_goals"><span>Opprett og endre mål</span></label>
+                                    <label><input type="checkbox" name="tool" value="write_notes"><span>Opprett og endre notater</span></label>
+                                    <label><input type="checkbox" name="tool" value="write_tasks"><span>Opprett og endre oppgaver</span></label>
+                                    <label><input type="checkbox" name="tool" value="write_meetings"><span>Opprett og endre møter</span></label>
+                                    <label><input type="checkbox" name="tool" value="write_people"><span>Opprett personer fra omtaler</span></label>
+                                </div>
+                            </fieldset>
+                            <div class="mcp-actions">
+                                <button type="submit" class="mcp-primary" data-mcp-save>Generer token</button>
+                                <button type="button" class="mcp-secondary" data-mcp-cancel hidden>Avbryt redigering</button>
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>Forespørsler om endring</legend>
+                            <button type="button" class="mcp-secondary" data-mcp-refresh>Oppdater forespørsler</button>
+                            <p data-mcp-approval-status role="status"></p>
+                            <div data-mcp-approvals></div>
+                        </fieldset>
+                    </form>
+                    <div data-mcp-secret hidden>
+                        <p>Tokenet vises bare nå. Kopier det til MCP-klienten før du forlater fanen.</p>
+                        <label>Nytt MCP-token <input type="text" readonly autocomplete="off" spellcheck="false" data-mcp-token></label>
+                        <button type="button" class="mcp-secondary" data-mcp-copy>Kopier token</button>
+                    </div>
+                </fieldset>
+            </div>
             <div class="actions">
                 <span class="status" data-status></span>
                 <button type="button" class="save">💾 Lagre</button>
             </div>
         `;
 
+        const mcp = this._bindMcpTokenPanel(detailEl.querySelector('[data-panel="mcp"]'), c.id);
         // Tab switching
         const tabBtns = detailEl.querySelectorAll('.sp-tab-btn');
         const tabPanels = detailEl.querySelectorAll('.sp-tab-panel');
@@ -1259,6 +1329,8 @@ class SettingsPage extends WNElement {
                 try { localStorage.setItem('spSettingsTab', target); } catch {}
                 if (target === 'git') this._loadGitInfo(detailEl);
                 if (target === 'indexes') this._loadIndexStats(detailEl);
+                if (target === 'mcp') mcp.load();
+                else mcp.hideToken();
             });
         });
         try {
@@ -1570,6 +1642,184 @@ class SettingsPage extends WNElement {
             out.push(row);
         });
         return out;
+    }
+
+    _bindMcpTokenPanel(panel, id) {
+        const status = panel.querySelector('[data-mcp-status]');
+        const list = panel.querySelector('[data-mcp-list]');
+        const form = panel.querySelector('[data-mcp-form]');
+        const controls = panel.querySelector('[data-mcp-controls]');
+        const title = panel.querySelector('[data-mcp-form-title]');
+        const save = panel.querySelector('[data-mcp-save]');
+        const cancel = panel.querySelector('[data-mcp-cancel]');
+        const secret = panel.querySelector('[data-mcp-secret]');
+        const token = panel.querySelector('[data-mcp-token]');
+        const svc = this.service;
+        const labels = {
+            search_notes: 'Søk etter notater', read_note: 'Les notater', read_tasks: 'Les oppgaver',
+            read_people: 'Les personer', read_meetings: 'Les møter', read_meeting_series: 'Les møteserier',
+            read_companies: 'Les virksomheter', read_places: 'Les steder', read_results: 'Les resultater',
+            read_teams: 'Les team', read_goals: 'Les mål', write_goals: 'Opprett og endre mål',
+            write_notes: 'Opprett og endre notater', write_tasks: 'Opprett og endre oppgaver',
+            write_meetings: 'Opprett og endre møter', write_people: 'Opprett personer fra omtaler',
+        };
+        let tokens = [];
+        let editing = null;
+        let available = false;
+        let busy = false;
+        let view = 0;
+        const approvalList = panel.querySelector('[data-mcp-approvals]');
+        const approvalStatus = panel.querySelector('[data-mcp-approval-status]');
+        const loadApprovals = async () => {
+            try {
+                const { requests } = await svc.listMcpApprovals(id);
+                approvalList.replaceChildren();
+                approvalStatus.textContent = requests.length ? '' : 'Ingen forespørsler venter.';
+                for (const request of requests) {
+                    const section = document.createElement('section');
+                    const heading = document.createElement('h3');
+                    const nouns = { goals: 'mål', notes: 'notat', tasks: 'oppgave', meetings: 'møte' };
+                    const action = request.action === 'create' ? 'Opprett'
+                        : request.action === 'set_done' ? 'Endre status for' : 'Endre';
+                    heading.textContent = `${request.tokenName}: ${action} ${nouns[request.kind]}`;
+                    const detail = document.createElement('pre');
+                    detail.style.whiteSpace = 'pre-wrap';
+                    detail.style.overflowWrap = 'anywhere';
+                    detail.textContent = JSON.stringify({ før: request.previous, endringer: request.data, følgeendringer: request.effects }, null, 2);
+                    section.append(heading, detail);
+                    for (const [decision, label] of [['approve', 'Godkjenn'], ['reject', 'Avvis']]) {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'mcp-secondary';
+                        button.textContent = label;
+                        button.addEventListener('click', async () => {
+                            button.disabled = true;
+                            try {
+                                await svc.decideMcpApproval(id, request.requestId, decision);
+                                await loadApprovals();
+                            } catch (error) {
+                                approvalStatus.textContent = error.message;
+                                button.disabled = false;
+                            }
+                        });
+                        section.append(button);
+                    }
+                    approvalList.append(section);
+                }
+            } catch (error) {
+                approvalStatus.textContent = error.message;
+            }
+        };
+        panel.querySelector('[data-mcp-refresh]').addEventListener('click', loadApprovals);
+
+        const hideToken = () => {
+            view++;
+            token.value = '';
+            secret.hidden = true;
+        };
+        const run = async (action, success) => {
+            if (busy) return;
+            busy = controls.disabled = true;
+            for (const button of list.querySelectorAll('button')) button.disabled = true;
+            try {
+                const result = await action();
+                success(result);
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                controls.disabled = !available;
+                for (const button of list.querySelectorAll('button')) button.disabled = !available;
+                busy = false;
+            }
+        };
+        const edit = record => {
+            editing = record?.id || null;
+            form.reset();
+            form.elements.namedItem('name').value = record?.name || '';
+            for (const checkbox of form.querySelectorAll('[name="tool"]')) {
+                checkbox.checked = !!record?.tools.includes(checkbox.value);
+            }
+            title.textContent = record ? 'Rediger token' : 'Nytt token';
+            save.textContent = record ? 'Lagre tillatelser' : 'Generer token';
+            cancel.hidden = !record;
+        };
+        const renderList = () => {
+            list.replaceChildren();
+            for (const record of tokens) {
+                const row = document.createElement('li');
+                const summary = document.createElement('span');
+                summary.className = 'mcp-token-summary';
+                summary.textContent = `${record.name}: ${record.tools.map(tool => labels[tool]).join(', ')}`;
+                row.append(summary);
+                const action = (label, fn) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'mcp-secondary';
+                    button.textContent = label;
+                    button.setAttribute('aria-label', `${label}: ${record.name}`);
+                    button.addEventListener('click', fn);
+                    row.append(button);
+                };
+                action('Rediger', () => { hideToken(); edit(record); form.elements.namedItem('name').focus(); });
+                action('Tilbakekall', () => {
+                    if (!window.confirm(`Tilbakekalle tokenet «${record.name}»?`)) return;
+                    run(() => svc.revokeMcpToken(id, record.id), () => {
+                        hideToken();
+                        if (editing === record.id) edit(null);
+                        tokens = tokens.filter(item => item.id !== record.id);
+                        renderList();
+                        status.textContent = 'Tokenet er tilbakekalt.';
+                    });
+                });
+                list.append(row);
+            }
+        };
+        cancel.addEventListener('click', () => edit(null));
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            const data = new FormData(form);
+            const payload = { name: data.get('name').trim(), tools: data.getAll('tool') };
+            if (!payload.name || !payload.tools.length) {
+                status.textContent = 'Oppgi navn og velg minst én tillatelse.';
+                return;
+            }
+            hideToken();
+            const edited = editing;
+            const requestedInView = view;
+            run(() => edited ? svc.updateMcpToken(id, edited, payload) : svc.generateMcpToken(id, payload),
+                ({ token: plaintext, ...record }) => {
+                tokens = edited ? tokens.map(item => item.id === edited ? record : item) : [...tokens, record];
+                renderList();
+                edit(null);
+                status.textContent = edited ? 'Tillatelsene er lagret.' : 'Tokenet er opprettet.';
+                if (plaintext && panel.isConnected && requestedInView === view) {
+                    token.value = plaintext;
+                    secret.hidden = false;
+                }
+            });
+        });
+        panel.querySelector('[data-mcp-copy]').addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(token.value);
+                status.textContent = 'Tokenet er kopiert.';
+            } catch {
+                token.select();
+                status.textContent = 'Kunne ikke kopiere automatisk. Kopier det markerte tokenet.';
+            }
+        });
+        return {
+            load: () => { loadApprovals(); return run(() => {
+                available = false;
+                status.textContent = 'Sjekker MCP-tilgang …';
+                return svc.listMcpTokens(id);
+            }, result => {
+                available = true;
+                tokens = result.tokens;
+                renderList();
+                status.textContent = tokens.length ? '' : 'Ingen aktive MCP-tokener.';
+            }); },
+            hideToken,
+        };
     }
 
     async _loadIndexStats(detailEl) {

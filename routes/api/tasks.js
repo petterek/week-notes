@@ -1,4 +1,5 @@
 'use strict';
+const CHECK_APPROVAL = require('../../lib/mcp-approval-guard');
 module.exports = function(deps) {
     const fs = require('fs');
     const path = require('path');
@@ -93,7 +94,8 @@ module.exports = function(deps) {
     // API: add task
     if (pathname === '/api/tasks' && req.method === 'POST') {
         const body = await readJsonBody(req);
-        const tasks = loadTasks();
+        if (req[CHECK_APPROVAL]) req[CHECK_APPROVAL]();
+        const tasks = loadAllTasks();
         const meKey = getMePersonKey(getDataContext()) || '';
         const task = {
             id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
@@ -148,7 +150,7 @@ module.exports = function(deps) {
         saveTasks(tasks);
         syncMentions(body.text);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(tasks));
+        res.end(JSON.stringify(tasks.filter(t => !t.deleted)));
         return;
     }
 
@@ -156,8 +158,9 @@ module.exports = function(deps) {
     const editTaskMatch = pathname.match(/^\/api\/tasks\/([^/]+)$/);
     if (editTaskMatch && req.method === 'PUT') {
         const body = await readJsonBody(req);
-        const tasks = loadTasks();
-        const task = tasks.find(t => t.id === editTaskMatch[1]);
+        if (req[CHECK_APPROVAL]) req[CHECK_APPROVAL]();
+        const tasks = loadAllTasks();
+        const task = tasks.find(t => t.id === editTaskMatch[1] && !t.deleted);
         if (task) {
             if (body.text) task.text = body.text.trim();
             if (typeof body.responsible === 'string') {
@@ -205,7 +208,7 @@ module.exports = function(deps) {
             saveTasks(tasks);
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(tasks));
+        res.end(JSON.stringify(tasks.filter(t => !t.deleted)));
         return;
     }
 
@@ -213,9 +216,10 @@ module.exports = function(deps) {
     const toggleMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/toggle$/);
     if (toggleMatch && req.method === 'PUT') {
         const body = await readJsonBody(req);
+        if (req[CHECK_APPROVAL]) req[CHECK_APPROVAL]();
         const comment = (body.comment || '').trim();
-        const tasks = loadTasks();
-        const task = tasks.find(t => t.id === toggleMatch[1]);
+        const tasks = loadAllTasks();
+        const task = tasks.find(t => t.id === toggleMatch[1] && !t.deleted);
         if (task) {
             task.done = !task.done;
             const now = new Date();
@@ -246,7 +250,7 @@ module.exports = function(deps) {
         }
         saveTasks(tasks);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(tasks));
+        res.end(JSON.stringify(tasks.filter(t => !t.deleted)));
         return;
     }
 

@@ -17,8 +17,10 @@ test('OpenAPI is valid and covers every implemented API path', async () => {
     const documented = Object.keys(document.paths).filter(p => p.startsWith('/api/'))
         .map(p => p.replace(/\{[^}]+\}/g, '{}'));
     const implemented = new Set();
-    for (const file of fs.readdirSync(path.join(root, 'routes/api')).filter(f => f.endsWith('.js'))) {
-        const source = fs.readFileSync(path.join(root, 'routes/api', file), 'utf8');
+    const routeFiles = fs.readdirSync(path.join(root, 'routes/api')).filter(f => f.endsWith('.js'))
+        .map(file => path.join('routes/api', file));
+    for (const file of ['server.js', ...routeFiles]) {
+        const source = fs.readFileSync(path.join(root, file), 'utf8');
         for (const match of source.matchAll(/pathname === '(\/api\/[^']+)'/g)) implemented.add(match[1]);
         for (const match of source.matchAll(/pathname\.match\(\/(.+)\/\)/g)) {
             if (!match[1].startsWith('^\\/api\\/')) continue;

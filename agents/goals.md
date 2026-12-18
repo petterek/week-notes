@@ -36,6 +36,10 @@ Helpers in `lib/core.js`:
 
 Validation: status whitelist (`active|achieved|abandoned`), targetDate must
 match `YYYY-MM-DD` or be omitted/null.
+The MCP approval queue reuses the POST and PUT handlers. Keep the
+`CHECK_APPROVAL` hook immediately after body parsing and before any data
+reads or writes so permission and stale-data checks run at execution time.
+See `agents/mcp.md`.
 
 ## Linking from tasks/results
 

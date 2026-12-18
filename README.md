@@ -57,6 +57,29 @@ at `/api-explorer`.
 use a disposable context for experiments. The `wn_ctx` cookie selects a context,
 not an identity. There is no built-in authentication: run on a trusted host/network.
 
+### Local MCP
+
+Open Week Notes directly at <http://localhost:3001/settings>, select a
+context, and open **MCP**. Name the token, select its tools, then choose
+**Generer token → Kopier token**. Configure your
+client for **Streamable HTTP** at `http://localhost:3001/mcp`, with the
+header `Authorization: Bearer <copied-token>`. Use your actual port if it
+differs from `3001`.
+
+Each token can independently access saved notes, tasks, people, meetings,
+meeting series, companies, places, results, teams and goals. Note searches
+return references; reading a note includes its Markdown and metadata.
+Existing tokens do not gain new permissions automatically. Drafts, settings
+and credentials are excluded. Tokens appear only when generated. Edit
+permissions or revoke each token independently. Don't expose `/mcp` or
+the MCP token and approval routes through a reverse proxy.
+
+Optional write permissions let clients request creation or updates of goals,
+notes, tasks and meetings. Refresh the MCP settings tab to approve or reject
+each request within ten minutes. Related task changes and people created from
+mentions require their own permissions. Other writes and deletion are not yet
+available.
+
 ## 🛠️ Development
 
 Vanilla Node.js HTTP handlers, browser ES modules and Web Components;
@@ -73,8 +96,8 @@ and [AGENTS.md](AGENTS.md) for the code map and contributor conventions.
 
 ## 📜 Changelog
 
-**v5.17 · 2026-12-18:** Clickable mentions in tasks embedded in notes,
-improved back and forward navigation, and keyboard-accessible search help.
+**v5.18 · 2026-12-18:** Local MCP access to saved context data, with
+per-token permissions and approval for supported writes.
 
 [Complete release history](CHANGELOG.md).
 

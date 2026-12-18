@@ -1,5 +1,12 @@
 # 📜 Changelog
 
+### 2026-12-18 (v5.18)
+
+- Et lokalt MCP-endpoint gir klienter tilgang til lagrede data i valgt kontekst. Opprett egne tokens med tilgang til bare de verktøyene de trenger.
+- MCP-klienter kan be om å opprette og endre mål, notater, oppgaver og møter. Hver endring må godkjennes lokalt, og følgeendringer krever egne tilganger.
+- Rettet en bug som kunne fjerne slettede oppgaver fra lagringen ved oppgaveendringer eller lagring av notater.
+- **Verifisert:** 226 Playwright-tester passerer.
+
 ### 2026-12-18 (v5.17)
 
 - `@omtaler` i oppgaver som vises i notater, er nå klikkbare og viser navnet på personen, teamet eller firmaet.

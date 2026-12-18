@@ -453,11 +453,29 @@
         return settingsByCtx[id];
     }
 
+    const mockMcpTokens = new Map();
     window.MockSettingsService = {
         getSettings:      (id) => delay(JSON.parse(JSON.stringify(ensureSettings(id)))),
         saveSettings:     (id, body) => { settingsByCtx[id] = Object.assign(ensureSettings(id), body || {}); return delay({ ok: true }); },
         getMeetingTypes:  (id) => delay(JSON.parse(JSON.stringify(meetingTypes))),
         saveMeetingTypes: (id, types) => { meetingTypes.length = 0; (types || []).forEach(t => meetingTypes.push(t)); return delay({ ok: true }); },
+        listMcpTokens: id => delay({ tokens: mockMcpTokens.get(id) || [] }),
+        listMcpApprovals: () => delay({ requests: [] }),
+        decideMcpApproval: () => delay({ status: 'rejected' }),
+        generateMcpToken: (id, body) => {
+            const record = { id: uid('mcp'), ...body };
+            mockMcpTokens.set(id, [...(mockMcpTokens.get(id) || []), record]);
+            return delay({ ...record, token: 'mock-token-not-for-use' });
+        },
+        updateMcpToken: (id, tokenId, body) => {
+            const record = { id: tokenId, ...body };
+            mockMcpTokens.set(id, (mockMcpTokens.get(id) || []).map(t => t.id === tokenId ? record : t));
+            return delay(record);
+        },
+        revokeMcpToken: (id, tokenId) => {
+            mockMcpTokens.set(id, (mockMcpTokens.get(id) || []).filter(t => t.id !== tokenId));
+            return delay({ ok: true });
+        },
         listThemes:  () => delay(JSON.parse(JSON.stringify(themes))),
         createTheme: (data) => { const t = Object.assign({ id: uid('th'), builtin: false }, data); themes.push(t); return delay(t); },
         updateTheme: (id, body) => { const i = themes.findIndex(t => t.id === id); if (i < 0) return Promise.reject(new Error('not found')); Object.assign(themes[i], body); return delay(themes[i]); },

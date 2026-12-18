@@ -1,5 +1,7 @@
 'use strict';
+const { planTaskClosures } = require('../../lib/save-effects');
 const { writeFileAtomic } = require('../../lib/collection-store');
+const CHECK_APPROVAL = require('../../lib/mcp-approval-guard');
 
 module.exports = function(deps) {
     const fs = require('fs');
@@ -11,7 +13,7 @@ module.exports = function(deps) {
         getDataContext,
         getAppSettings, getCalendarActivity, getCurrentYearWeek,
         getMePersonKey, getNoteMeta, git, gitCommitAll, gitInitIfNeeded, gitIsRepo,
-        listContexts, loadTasks, meetingId, noteSnippet,
+        listContexts, loadTasks, loadAllTasks, meetingId, noteSnippet,
         readJsonBody, restartSearchWorker,
         saveTasks, searchAll, searchViaWorker, setAppSettings, setMePersonKey, setNoteMeta,
         stopSearchWorker, summarizeWeek, syncMentions, syncTaskNoteRefs, writeMarker,
@@ -297,6 +299,7 @@ module.exports = function(deps) {
     if (pathname === '/api/save' && req.method === 'POST') {
         try {
             const body = await readJsonBody(req);
+            if (req[CHECK_APPROVAL]) req[CHECK_APPROVAL]();
             const { folder, file: rawFile, content, append, type, presentationStyle, autosave, themes, tags, commit, createNew, title, draft, meta } = body;
             let file = rawFile;
 
@@ -371,55 +374,30 @@ module.exports = function(deps) {
             let closedTasks = 0;
             if (!autosave) {
                 const noteWeek = (typeof folder === 'string' && /^\d{4}-W\d{2}$/.test(folder)) ? folder : getCurrentYearWeek();
-                // Process '{{!<id>}}' close markers: close the matching open
-                // task. The marker is left in the file so the rendered note
-                // can show a checked checkbox with the task text, and so
-                // close-from-note can flip {{?id}} → {{!id}} in place.
-                {
-                    const allTasks = loadTasks();
-                    const re = /\{\{!\s*([^{}\s]+)\s*\}\}/g;
-                    const seen = new Set();
-                    let m;
-                    while ((m = re.exec(finalContent)) !== null) {
-                        const id = m[1];
-                        const t = allTasks.find(x => x.id === id);
-                        if (!t) continue;
-                        if (!t.done) {
-                            t.done = true;
-                            t.completedWeek = noteWeek;
-                            t.completedAt = new Date().toISOString();
-                            const meKey = getMePersonKey(getDataContext());
-                            if (meKey) t.completedBy = meKey;
-                            if (!seen.has(id)) { closedTasks++; seen.add(id); }
-                        }
-                    }
-                    if (seen.size > 0) saveTasks(allTasks);
+                const allTasks = loadAllTasks();
+                const liveTasks = allTasks.filter(task => !task.deleted);
+                const plan = planTaskClosures(finalContent, liveTasks);
+                for (const index of plan.byMarker) {
+                    const task = liveTasks[index];
+                    task.done = true;
+                    task.completedWeek = noteWeek;
+                    task.completedAt = new Date().toISOString();
+                    const meKey = getMePersonKey(getDataContext());
+                    if (meKey) task.completedBy = meKey;
                 }
-                // Also close any open task whose text appears verbatim as
-                // '~~<task text>~~' (e.g. user-typed strikethrough or the
-                // already-substituted marker on a re-save). The marker is
-                // left in place.
-                {
-                    const allTasks = loadTasks();
-                    const openByText = allTasks.filter(t => !t.done && t.text);
-                    if (openByText.length) {
-                        let changed = false;
-                        const nowIso = new Date().toISOString();
-                        const meKey = getMePersonKey(getDataContext());
-                        for (const t of openByText) {
-                            const marker = `~~${t.text}~~`;
-                            if (finalContent.includes(marker)) {
-                                t.done = true;
-                                t.completedWeek = noteWeek;
-                                t.completedAt = nowIso;
-                                if (meKey) t.completedBy = meKey;
-                                changed = true;
-                                closedTasks++;
-                            }
-                        }
-                        if (changed) saveTasks(allTasks);
+                if (plan.byText.length) {
+                    const nowIso = new Date().toISOString();
+                    const meKey = getMePersonKey(getDataContext());
+                    for (const index of plan.byText) {
+                        const task = liveTasks[index];
+                        task.done = true;
+                        task.completedWeek = noteWeek;
+                        task.completedAt = nowIso;
+                        if (meKey) task.completedBy = meKey;
                     }
                 }
+                closedTasks = plan.byMarker.length + plan.byText.length;
+                if (closedTasks) saveTasks(allTasks);
             }
 
             if (autosave) {
@@ -506,11 +484,13 @@ module.exports = function(deps) {
                 path.join(dataDir(), '.draft-newnote.md'),
                 path.join(dataDir(), '.draft-newnote.meta.json'),
             );
-            for (const recoveryFile of recoveryFiles) {
-                try {
-                    fs.unlinkSync(recoveryFile);
-                } catch (error) {
-                    if (error.code !== 'ENOENT') console.error('recovery cleanup failed', error);
+            if (!req[CHECK_APPROVAL]) {
+                for (const recoveryFile of recoveryFiles) {
+                    try {
+                        fs.unlinkSync(recoveryFile);
+                    } catch (error) {
+                        if (error.code !== 'ENOENT') console.error('recovery cleanup failed', error);
+                    }
                 }
             }
 

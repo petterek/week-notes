@@ -1,4 +1,5 @@
 'use strict';
+const { planPeopleTeams } = require('../../lib/save-effects');
 module.exports = function(deps) {
     const _core = deps.core;
     const {
@@ -143,17 +144,8 @@ module.exports = function(deps) {
 
     // Keep people.teams in sync with teams.members (denormalized)
     function _syncPeopleTeams(liveTeams) {
-        const people = loadAllPeople();
-        let changed = false;
-        for (const person of people) {
-            const memberOf = liveTeams.filter(t => t.members.includes(person.key)).map(t => t.key);
-            const current = person.teams || [];
-            if (JSON.stringify([...current].sort()) !== JSON.stringify([...memberOf].sort())) {
-                person.teams = memberOf.length ? memberOf : undefined;
-                changed = true;
-            }
-        }
-        if (changed) savePeople(people);
+        const plan = planPeopleTeams(loadAllPeople(), liveTeams);
+        if (plan.changed) savePeople(plan.people);
     }
 
     };

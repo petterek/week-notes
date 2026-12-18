@@ -56,6 +56,10 @@ Use a single root glossary and ADR directory. Before domain exploration or speci
 │   ├── core.js        # contexts, git, cached domain loaders, render, workers
 │   ├── data-paths.js  # ROOT_DIR + DATA_DIR-aware CONTEXTS_DIR
 │   ├── collections-manifest.js # supported collections and identity fields
+│   ├── mcp-collections.js # independently granted, bounded saved-collection MCP reads
+│   ├── mcp-approvals.js # in-memory local write approval queue
+│   ├── mcp-write-plans.js # note/task/meeting preflight and side-effect plans
+│   ├── save-effects.js # pure plans for mentions, team membership, task closures and note references
 │   ├── collection-store.js     # strict reads + atomic per-file replacement
 │   ├── request-context.js      # AsyncLocalStorage context boundary
 │   ├── http.js        # awaited body parsing, HttpError, JSON responses
@@ -65,6 +69,7 @@ Use a single root glossary and ADR directory. Before domain exploration or speci
 │   ├── summarize-models.js # summarize model list + Ollama auto-select (pure)
 │   └── meeting-lifecycle.js # pure meeting-series/occurrence lifecycle helpers
 ├── routes/            # per-domain route modules. Each exports `(deps) => async (req, res, ctx) => void`
+│   ├── mcp.js         # loopback-only MCP and per-context token management before cookie resolution
 │   ├── static-early.js  # /welcome, themes/help/fragments, /app-shell.js, /service-registry.js
 │   ├── spa.js           # empty page shells resolved through lib/page-routes.js
 │   ├── debug-static.js  # /debug/_mock-services.js, /services/*.js, /services/_shared/*
@@ -91,6 +96,7 @@ Use a single root glossary and ADR directory. Before domain exploration or speci
 ├── AGENTS.md          # this file — start here
 ├── agents/            # per-feature deep-dives (read the relevant ones)
 │   ├── notes.md
+│   ├── mcp.md
 │   ├── tasks.md
 │   ├── people.md
 │   ├── calendar.md
@@ -638,8 +644,10 @@ do not retain a read-modify-write snapshot across another `await`.
   sticky, theme-aware meeting-instance header).
 - Release tag: `v5.15` → `01ad980` (linked tasks from minutes and
   agenda notes, safe retries and complete meeting-series Markdown).
-- Latest release tag: `v5.16` → `378f493` (Markdown note import from
+- Release tag: `v5.16` → `378f493` (Markdown note import from
   local files into a chosen week).
+- Latest release tag: `v5.17` → `6522eb6` (task mention rendering,
+  browser navigation and keyboard-accessible search help).
 
 ---
 

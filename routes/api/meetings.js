@@ -1,4 +1,5 @@
 'use strict';
+const CHECK_APPROVAL = require('../../lib/mcp-approval-guard');
 module.exports = function(deps) {
     const _core = deps.core;
     const {
@@ -159,6 +160,7 @@ module.exports = function(deps) {
     // API: create meeting
     if (pathname === '/api/meetings' && req.method === 'POST') {
         const data = await readJsonBody(req, {});
+        if (req[CHECK_APPROVAL]) req[CHECK_APPROVAL]();
         if (!data.date || (!data.title && !data.seriesId)) {
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok: false, error: 'date and title required' }));
@@ -236,7 +238,8 @@ module.exports = function(deps) {
         }
         meetings.push(m);
         saveMeetings(meetings);
-        try { syncMentions(m.title, m.notes); } catch {}
+        if (req[CHECK_APPROVAL]) syncMentions(m.title, m.notes);
+        else try { syncMentions(m.title, m.notes); } catch {}
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, meeting: m }));
         return;
@@ -475,6 +478,7 @@ module.exports = function(deps) {
             return;
         }
         const data = await readJsonBody(req, {});
+        if (req[CHECK_APPROVAL]) req[CHECK_APPROVAL]();
         const meetings = loadMeetings();
         const idx = meetings.findIndex(m => m.id === id);
         if (idx === -1) {
@@ -519,7 +523,8 @@ module.exports = function(deps) {
         if (data.minutes !== undefined) m.minutes = String(data.minutes || '');
         m.updated = new Date().toISOString();
         saveMeetings(meetings);
-        try { syncMentions(m.title, m.notes, m.minutes); } catch {}
+        if (req[CHECK_APPROVAL]) syncMentions(m.title, m.notes, m.minutes);
+        else try { syncMentions(m.title, m.notes, m.minutes); } catch {}
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, meeting: m }));
         return;

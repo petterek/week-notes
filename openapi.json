@@ -22,9 +22,110 @@
     { "name": "Themes" },
     { "name": "Search and AI" },
     { "name": "Settings" },
-    { "name": "Developer tools", "description": "Host-local documentation/schema editing and cache management." }
+    { "name": "Developer tools", "description": "Host-local documentation/schema editing and cache management." },
+    { "name": "MCP", "description": "Loopback-only saved context data access. Writes require local approval. The context comes from the bearer token, not wn_ctx." }
   ],
   "paths": {
+    "/mcp": {
+      "post": {
+        "operationId": "mcpExchange", "tags": ["MCP"], "summary": "Send a Streamable HTTP MCP message",
+        "description": "Use a local MCP client to discover the tools allowed by its token. Supports stateless MCP 2026-07-28 and legacy handshakes. Requests are limited to 16 KiB. The MCP specification defines JSON-RPC envelopes and headers.",
+        "security": [{ "McpBearer": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": {
+          "200": { "description": "MCP response", "content": { "application/json": { "schema": { "type": "object" } }, "text/event-stream": { "schema": { "type": "string" } } } },
+          "202": { "description": "Notification accepted" },
+          "400": { "description": "Invalid MCP request or header mismatch" },
+          "401": { "description": "Missing, invalid or revoked bearer token" },
+          "403": { "description": "Connection, Host or Origin is not allowed" },
+          "406": { "description": "Unsupported Accept header" },
+          "413": { "description": "MCP request exceeds 16 KiB" },
+          "415": { "description": "Expected application/json" },
+          "500": { "description": "Internal MCP error" }
+        }
+      }
+    },
+    "/api/contexts/{id}/mcp-tokens": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "operationId": "listMcpTokens", "tags": ["MCP"], "summary": "List this context's tokens without credentials",
+        "responses": {
+          "200": { "description": "Token names and tool permissions", "content": { "application/json": { "schema": { "type": "object", "required": ["tokens"], "properties": { "tokens": { "type": "array", "maxItems": 20, "items": { "$ref": "#/components/schemas/McpToken" } } } } } } },
+          "403": { "description": "Connection, Host or Origin is not allowed" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "operationId": "generateMcpToken", "tags": ["MCP"], "summary": "Generate a named token with selected tool permissions",
+        "description": "Requires a same-origin browser request over loopback. Plaintext is returned only by this request.",
+        "requestBody": { "$ref": "#/components/requestBodies/McpTokenInput" },
+        "responses": {
+          "201": { "description": "New token; response is not cacheable", "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/McpToken" }, { "type": "object", "required": ["token"], "properties": { "token": { "type": "string" } } }] } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "description": "Not a same-origin loopback browser request" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "Context already has 20 tokens" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/contexts/{id}/mcp-tokens/{tokenId}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }, { "name": "tokenId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "put": {
+        "operationId": "updateMcpToken", "tags": ["MCP"], "summary": "Change a token's name and tool permissions",
+        "description": "Requires a same-origin browser request over loopback. Permission changes apply to the next request; the token value does not change.",
+        "requestBody": { "$ref": "#/components/requestBodies/McpTokenInput" },
+        "responses": {
+          "200": { "description": "Updated name and permissions", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/McpToken" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "description": "Not a same-origin loopback browser request" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "operationId": "revokeMcpToken", "tags": ["MCP"], "summary": "Revoke one MCP token",
+        "description": "Requires a same-origin browser request over loopback.",
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "403": { "description": "Not a same-origin loopback browser request" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/contexts/{id}/mcp-approvals": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "operationId": "listMcpApprovals", "tags": ["MCP"], "summary": "List pending local write requests",
+        "responses": {
+          "200": { "description": "Pending requests with proposed changes, previous data and related effects", "content": { "application/json": { "schema": { "type": "object", "required": ["requests"], "properties": { "requests": { "type": "array", "items": { "type": "object" } } } } } } },
+          "403": { "description": "Connection, Host or Origin is not allowed" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/contexts/{id}/mcp-approvals/{requestId}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }, { "name": "requestId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "post": {
+        "operationId": "decideMcpApproval", "tags": ["MCP"], "summary": "Approve or reject one pending write",
+        "description": "Requires a same-origin browser request over loopback. Grants and relevant saved data are checked again immediately before saving.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["decision"], "additionalProperties": false, "properties": { "decision": { "type": "string", "enum": ["approve", "reject"] } } } } } },
+        "responses": {
+          "200": { "description": "Decision recorded", "content": { "application/json": { "schema": { "type": "object", "required": ["requestId", "status", "expiresAt"], "properties": { "requestId": { "type": "string" }, "status": { "type": "string" }, "expiresAt": { "type": "string" }, "result": { "type": "object" } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "description": "Not a same-origin loopback browser request" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "Request expired, was already decided, became stale or lost permission" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
     "/api/tasks": {
       "get": {
         "operationId": "listTasks", "tags": ["Tasks"], "summary": "List tasks",
@@ -778,6 +879,9 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "McpBearer": { "type": "http", "scheme": "bearer", "description": "A local MCP token generated in Settings for one context." }
+    },
     "parameters": {
       "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Stable record ID (context IDs are directory slugs)." },
       "ItemId": { "name": "itemId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Series agenda item ID." },
@@ -790,6 +894,7 @@
       "ContextCookie": { "description": "wn_ctx=<context>; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly. Browsers manage this cookie automatically.", "schema": { "type": "string" } }
     },
     "requestBodies": {
+      "McpTokenInput": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name", "tools"], "additionalProperties": false, "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 80 }, "tools": { "$ref": "#/components/schemas/McpTools" } } } } } },
       "Ids": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["ids"], "properties": { "ids": { "type": "array", "items": { "type": "string" } } } } } } },
       "UniqueIds": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["ids"], "properties": { "ids": { "type": "array", "uniqueItems": true, "items": { "type": "string" } } } } } } },
       "Title": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string", "minLength": 1 } } } } } },
@@ -830,6 +935,8 @@
       "Source": { "description": "Source text", "content": { "application/json": { "schema": { "type": "object", "required": ["ok", "src"], "properties": { "ok": { "const": true }, "src": { "type": "string" } } } } } }
     },
     "schemas": {
+      "McpTools": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "enum": ["search_notes", "read_note", "read_tasks", "read_people", "read_meetings", "read_meeting_series", "read_companies", "read_places", "read_results", "read_teams", "read_goals", "write_goals", "write_notes", "write_tasks", "write_meetings", "write_people"] } },
+      "McpToken": { "type": "object", "required": ["id", "name", "tools"], "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" }, "tools": { "$ref": "#/components/schemas/McpTools" } } },
       "Ok": { "type": "object", "required": ["ok"], "properties": { "ok": { "const": true } } },
       "Error": { "type": "object", "description": "Existing error envelope; fields vary by handler.", "properties": { "ok": { "const": false }, "error": { "type": "string" }, "needsConfirm": { "type": "boolean" }, "output": { "type": "string" } } },
       "Strings": { "type": "array", "items": { "type": "string" } },
