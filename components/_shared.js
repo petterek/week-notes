@@ -25,13 +25,11 @@ export function escapeHtml(s) {
 }
 
 /**
- * Mirror server-side linkMentions: convert @key tokens in already-
- * escaped HTML into <a class="mention-link"> anchors. Returns a raw
- * HTML string — wrap with unsafeHTML() when interpolating into html``.
+ * Mirror server-side linkMentions: convert note markers and @key tokens
+ * in already-escaped HTML. Wrap the result with unsafeHTML() in html``.
  */
 export function linkMentions(s, people, companies, teams) {
     if (!s) return s;
-    teams = teams || [];
     let out = s.replace(/\{\{m:([!?])([^{}\s]+)\}\}/g, (_m, kind, id) => {
         const cls = kind === '!' ? 'inline-meeting done' : 'inline-meeting';
         return `<a class="${cls}" href="/calendar#m-${escapeHtml(id)}" title="Vis i kalender">🤝 Møte</a>`;
@@ -52,9 +50,13 @@ export function linkMentions(s, people, companies, teams) {
         if (!t) return '';
         return `<inline-action kind="result" label="${escapeHtml(t)}"></inline-action>`;
     });
+    return linkEntityMentions(out, people, companies, teams);
+}
+
+export function linkEntityMentions(s, people = [], companies = [], teams = []) {
     // Expand @mentions only in text content (not inside HTML tags/attributes).
     const mentionRe = /(^|[\s\n(\[>])@([a-zA-ZæøåÆØÅ][a-zA-ZæøåÆØÅ0-9_-]*)/g;
-    const parts = out.split(/(<[^>]*>)/);
+    const parts = s.split(/(<[^>]*>)/);
     for (let i = 0; i < parts.length; i++) {
         if (i % 2 === 1) continue; // skip HTML tags
         parts[i] = parts[i].replace(mentionRe, (_m, pre, name) => {
@@ -72,7 +74,7 @@ export function linkMentions(s, people, companies, teams) {
             if (c) {
                 return `${pre}<entity-mention kind="company" key="${escapeHtml(c.key)}" label="${escapeHtml(c.name || display)}"></entity-mention>`;
             }
-            const team = teams.find(x => x.key === lc);
+            const team = teams?.find(x => x.key === lc);
             if (team) {
                 return `${pre}<entity-mention kind="team" key="${escapeHtml(team.key)}" label="${escapeHtml(team.name || display)}"></entity-mention>`;
             }
@@ -98,15 +100,34 @@ export function wireMentionClicks(host) {
 }
 
 export function isoWeek(d) {
-    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    const dow = (t.getUTCDay() + 6) % 7;
-    t.setUTCDate(t.getUTCDate() - dow + 3);
-    const fy = t.getUTCFullYear();
-    const ft = new Date(Date.UTC(fy, 0, 4));
-    const fdow = (ft.getUTCDay() + 6) % 7;
-    ft.setUTCDate(ft.getUTCDate() - fdow + 3);
-    const w = 1 + Math.round((t - ft) / (7 * 24 * 3600 * 1000));
-    return `${fy}-W${String(w).padStart(2, '0')}`;
+    return isoWeekForDate(Temporal.PlainDate.from(d.toISOString().split('T')[0]));
+}
+
+export function isoWeekForDate(date) {
+    return `${date.yearOfWeek}-W${String(date.weekOfYear).padStart(2, '0')}`;
+}
+
+export function isoWeekMonday(week) {
+    const match = /^(\d{4})-W(\d{2})$/.exec(week);
+    if (!match) return null;
+    const jan4 = new Temporal.PlainDate(Number(match[1]), 1, 4);
+    return jan4.subtract({ days: jan4.dayOfWeek - 1 }).add({ weeks: Number(match[2]) - 1 });
+}
+
+export function shiftIsoWeek(week, delta) {
+    const monday = isoWeekMonday(week);
+    return monday ? isoWeekForDate(monday.add({ weeks: delta })) : week;
+}
+
+export function readHashId(prefix) {
+    const hash = location.hash;
+    if (!hash.startsWith(prefix) || hash.length === prefix.length) return null;
+    try {
+        return decodeURIComponent(hash.slice(prefix.length));
+    } catch (error) {
+        console.warn('Invalid page fragment identifier', error);
+        return null;
+    }
 }
 
 // --- html tagged template ----------------------------------------------------

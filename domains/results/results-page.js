@@ -17,7 +17,7 @@
  *
  * Hash deep links: #r-<id> scrolls + briefly highlights the matching row.
  */
-import { WNElement, html, unsafeHTML, escapeHtml, isoWeek } from './_shared.js';
+import { WNElement, html, unsafeHTML, escapeHtml, isoWeek, readHashId } from './_shared.js';
 import '/components/feature-rich-text-area.js';
 import { renderRichText, RICH_TEXT_CSS } from '/services/_shared/wn-rich-text.js';
 
@@ -175,6 +175,7 @@ class ResultsPage extends WNElement {
     connectedCallback() {
         super.connectedCallback();
         this._wire();
+        window.addEventListener('hashchange', this._onHashChange);
         if (!this._kbWired) {
             this._kbWired = true;
             this._onKey = this._onKey.bind(this);
@@ -184,11 +185,14 @@ class ResultsPage extends WNElement {
 
     disconnectedCallback() {
         super.disconnectedCallback && super.disconnectedCallback();
+        window.removeEventListener('hashchange', this._onHashChange);
         if (this._kbWired) {
             document.removeEventListener('keydown', this._onKey);
             this._kbWired = false;
         }
     }
+
+    _onHashChange = () => this._maybeFlashHash();
 
     attributeChangedCallback(name, oldVal, newVal) {
         if (oldVal !== newVal) this.invalidateAwait();
@@ -325,10 +329,11 @@ class ResultsPage extends WNElement {
     }
 
     _maybeFlashHash() {
-        const h = (window.location.hash || '').replace(/^#/, '');
-        if (!h.startsWith('r-')) return;
-        const id = decodeURIComponent(h.slice(2));
+        const id = readHashId('#r-');
+        if (!id) return;
+        const hash = location.hash;
         setTimeout(() => {
+            if (!this.isConnected || location.hash !== hash) return;
             const el = this.shadowRoot.getElementById('rp-card-' + id);
             if (!el) return;
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });

@@ -119,6 +119,131 @@ test('SPA navigation preserves query strings and anchors without replacing the s
     await page.goBack();
     await expect(page.locator('tasks-page')).toBeVisible();
     expect(await page.evaluate(() => window.shellNavigationMarker)).toBe('same document');
+    await page.goForward();
+    await expect(page).toHaveURL(/\/editor\?date=2099-01-01#draft$/);
+    await expect(page.locator('note-editor')).toBeVisible();
+});
+
+test('initial fragment failure offers a retry without losing the URL', async ({ page }) => {
+    await page.route('**/pages/tasks.html', route => route.fulfill({ status: 503 }), { times: 1 });
+    await page.goto('/tasks?view=all');
+    const content = page.locator('#content');
+    await expect(content.getByRole('alert')).toContainText('Kunne ikke laste siden');
+    await content.getByRole('button', { name: 'Prøv igjen' }).press('Enter');
+    await expect(content.locator('tasks-page')).toBeVisible();
+    await expect(page).toHaveURL(/\/tasks\?view=all$/);
+});
+
+for (const [path, key, prefix, selector] of [
+    ['/meeting-series', 'series', 'ms', 'meeting-series-page .mp-item.selected'],
+    ['/goals', 'goal', 'g', 'goals-page .gp-item.selected'],
+]) {
+    test(`same-page ${path} links update the selection on click and Back`, async ({ page, request }) => {
+        const entries = [];
+        try {
+            for (const title of ['Original item', 'Linked item']) {
+                const response = await request.post(`/api${path}`, { data: { title } });
+                expect(response.ok()).toBeTruthy();
+                entries.push((await response.json())[key]);
+            }
+            const [first, second] = entries;
+            await page.goto(`${path}#${prefix}-${first.id}`);
+            const selected = page.locator(selector);
+            await expect(selected).toContainText(first.title);
+            await clickFragmentLink(page, `#${prefix}-${second.id}`);
+            await expect(selected).toContainText(second.title);
+            await page.goBack();
+            await expect(selected).toContainText(first.title);
+        } finally {
+            for (const entry of entries) await request.delete(`/api${path}/${entry.id}`);
+        }
+    });
+}
+
+test('a same-page result link highlights its result', async ({ page, request }) => {
+    const response = await request.post('/api/results', { data: { text: 'Linked result' } });
+    expect(response.ok()).toBeTruthy();
+    const { result: { id } } = await response.json();
+    try {
+        await page.goto('/results');
+        const result = page.locator(`results-page [id="rp-card-${id}"]`);
+        await expect(result).toBeVisible();
+        await clickFragmentLink(page, `#r-${id}`);
+        await expect(result).toHaveClass(/\bflash\b/);
+    } finally {
+        await request.delete(`/api/results/${id}`);
+    }
+});
+
+async function clickFragmentLink(page, hash) {
+    await page.evaluate(href => {
+        const link = document.createElement('a');
+        link.href = href;
+        link.textContent = 'Go to linked item';
+        document.body.prepend(link);
+    }, hash);
+    await page.getByRole('link', { name: 'Go to linked item' }).click();
+}
+
+test('a newer SPA navigation wins when an older fragment is still loading', async ({ page }) => {
+    await page.goto('/tasks');
+    await expect(page.locator('tasks-page')).toBeVisible();
+    let release;
+    const blocked = new Promise(resolve => { release = resolve; });
+    let handled;
+    const finished = new Promise(resolve => { handled = resolve; });
+    await page.route('**/pages/calendar.html', async route => {
+        await blocked;
+        try {
+            await route.fulfill({ body: '<title>Stale calendar</title><p>Stale calendar</p>' });
+        } finally {
+            handled();
+        }
+    });
+    const requested = page.waitForRequest('**/pages/calendar.html');
+    try {
+        await page.evaluate(() => { window.spaNavigate('/calendar'); });
+        await requested;
+        await page.evaluate(() => { window.spaNavigate('/notes'); });
+        await expect(page.locator('notes-page')).toBeVisible();
+    } finally {
+        release();
+    }
+    await finished;
+    await expect(page).toHaveURL(/\/notes$/);
+    await expect(page.locator('notes-page')).toBeVisible();
+});
+
+test('calendar navigation crosses an ISO week-year and keeps its links in the shell', async ({ page }) => {
+    await page.goto('/calendar/2021-W01');
+    const calendar = page.locator('week-notes-calendar');
+    await expect(calendar.getByText(/2021-W01/)).toBeVisible();
+    await calendar.locator('[data-nav="prev"]').click();
+    await expect(calendar.getByText(/2020-W53/)).toBeVisible();
+    await expect(calendar.locator('week-calendar')).toHaveAttribute('start-date', '2020-12-28');
+    await expect(calendar.locator('week-calendar')).toHaveAttribute('end-date', '2021-01-03');
+    await page.evaluate(() => { window.shellNavigationMarker = 'same document'; });
+    await calendar.getByTitle('Vis alle kontekster').click();
+    await expect(page).toHaveURL(/\/calendar\/all$/);
+    await expect(page.locator('all-contexts-calendar')).toBeVisible();
+    expect(await page.evaluate(() => window.shellNavigationMarker)).toBe('same document');
+});
+
+test('search help opens from the keyboard and remembers its state', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Søk', exact: true }).click();
+    const search = page.locator('global-search');
+    const help = search.getByText('❓ Hjelp', { exact: true });
+    const example = search.getByText('Flere ord', { exact: true });
+    await expect(example).toBeHidden();
+    await help.focus();
+    await page.keyboard.press('Space');
+    await expect(example).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('gs.help'))).toBe('1');
+    await page.reload();
+    await page.getByRole('button', { name: 'Søk', exact: true }).click();
+    await expect(example).toBeVisible();
+    await search.getByRole('button', { name: 'Alle', exact: true }).click();
 });
 
 test('extracted shell still routes entity callout selections', async ({ page }) => {

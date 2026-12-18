@@ -6,7 +6,8 @@ with a separate git repository for each context. Totally vibe-coded.
 ## 🚀 Quick start
 
 Requires **Node.js** (24 recommended) and **git**. [Ollama](https://ollama.com/)
-is optional for local weekly summaries.
+is optional for local weekly summaries. Use an up-to-date browser with
+`Temporal` and Navigation API support.
 
 ```bash
 git clone git@github.com:petterek/week-notes.git
@@ -72,9 +73,8 @@ and [AGENTS.md](AGENTS.md) for the code map and contributor conventions.
 
 ## 📜 Changelog
 
-**v5.16 · 2026-12-15:** Upload Markdown files from your computer on the
-Notes page. Choose a week in the current context; existing notes are never
-overwritten. 199 Playwright tests passing.
+**v5.17 · 2026-12-18:** Clickable mentions in tasks embedded in notes,
+improved back and forward navigation, and keyboard-accessible search help.
 
 [Complete release history](CHANGELOG.md).
 

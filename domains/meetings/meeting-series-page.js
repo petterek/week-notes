@@ -26,7 +26,7 @@
  *   defaultDurationMins, agendaItems:[{id,title,state,order}],
  *   occurrenceCount, queuedAgendaCount, nextOccurrence, lastOccurrence}
  */
-import { WNElement, html, unsafeHTML, escapeHtml, linkMentions } from './_shared.js';
+import { WNElement, html, unsafeHTML, escapeHtml, linkMentions, readHashId } from './_shared.js';
 import '/components/pick-date-time-span.js';
 import '/components/person-multi-picker.js';
 import '/components/pick-place.js';
@@ -177,11 +177,11 @@ class MeetingSeriesPage extends WNElement {
     css() { return STYLES; }
 
     connectedCallback() {
+        this._selectedId = readHashId('#ms-');
         super.connectedCallback();
         rememberMeetingPopupSize();
         this._wire();
-        const m = (location.hash || '').match(/^#ms-(.+)$/);
-        if (m) this._selectedId = decodeURIComponent(m[1]);
+        window.addEventListener('hashchange', this._onHashChange);
         if (!this._kbWired) {
             this._kbWired = true;
             this._onKey = this._onKey.bind(this);
@@ -191,12 +191,20 @@ class MeetingSeriesPage extends WNElement {
 
     disconnectedCallback() {
         super.disconnectedCallback && super.disconnectedCallback();
+        window.removeEventListener('hashchange', this._onHashChange);
         this._destroyAgendaInputHelpers();
         if (this._kbWired) {
             document.removeEventListener('keydown', this._onKey);
             this._kbWired = false;
         }
     }
+
+    _onHashChange = () => {
+        const id = readHashId('#ms-');
+        if ((!id && location.hash) || id === this._selectedId) return;
+        this._selectedId = id;
+        this.requestRender();
+    };
 
     attributeChangedCallback(name, oldVal, newVal) {
         if (oldVal !== newVal) this.invalidateAwait();

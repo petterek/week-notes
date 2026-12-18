@@ -27,7 +27,7 @@
  *   dateweek-selected   detail: { value }   — user pressed 'w'; value is YYYY-Www
  *   datetime-cancelled                       — user clicked Avbryt / Esc
  */
-import { WNElement, escapeHtml } from './_shared.js';
+import { WNElement, escapeHtml, isoWeek } from './_shared.js';
 
 const DAY_LABELS = ['man', 'tir', 'ons', 'tor', 'fre', 'lør', 'søn'];
 const MONTH_LABELS = [
@@ -56,21 +56,6 @@ function format(parts, mode) {
     const date = `${parts.y}-${pad(parts.mo)}-${pad(parts.d)}`;
     if (mode !== 'datetime') return date;
     return `${date} ${pad(parts.h)}:${pad(parts.mi)}`;
-}
-
-// ISO 8601 week: Thursday of the same week determines the year.
-function isoWeek(parts) {
-    if (!parts) return '';
-    const d = new Date(Date.UTC(parts.y, parts.mo - 1, parts.d));
-    const dow = (d.getUTCDay() + 6) % 7; // Mon=0..Sun=6
-    d.setUTCDate(d.getUTCDate() - dow + 3); // Thursday of this week
-    const year = d.getUTCFullYear();
-    const jan4 = new Date(Date.UTC(year, 0, 4));
-    const jan4Dow = (jan4.getUTCDay() + 6) % 7;
-    const week1Mon = new Date(jan4);
-    week1Mon.setUTCDate(jan4.getUTCDate() - jan4Dow);
-    const week = Math.round((d - week1Mon) / (7 * 24 * 3600 * 1000)) + 1;
-    return `${year}-W${pad(week)}`;
 }
 
 // First weekday of the month grid (Monday=0). For ISO weeks this is what we want.
@@ -621,7 +606,8 @@ class DateTimePicker extends WNElement {
     }
 
     _commitWeek() {
-        const value = isoWeek(this._selected);
+        const { y, mo, d } = this._selected;
+        const value = isoWeek(new Date(Date.UTC(y, mo - 1, d)));
         this.dispatchEvent(new CustomEvent('dateweek-selected', {
             detail: { value }, bubbles: true, composed: true,
         }));

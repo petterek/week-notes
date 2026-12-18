@@ -161,6 +161,34 @@ test('editing person with duplicate firstName preserves unique keys', async ({ r
     }
 });
 
+test('inline task titles render @mentions in notes', async ({ page, request }) => {
+    const week = '2099-W01';
+    const file = 'inline-task-mentions.md';
+    const text = 'Follow up with @ada and @testteam about <draft> {{example}}';
+    const cleanup = createCleanupStack();
+
+    try {
+        const created = await request.post('/api/tasks', { data: { text, week } });
+        expect(created.ok()).toBe(true);
+        const task = (await created.json()).find(t => t.text === text);
+        cleanup.add(() => request.delete(`/api/tasks/${task.id}`));
+
+        const saved = await request.post('/api/save', {
+            data: { folder: week, file, content: `{{?${task.id}}}` }
+        });
+        expect(saved.ok()).toBe(true);
+        cleanup.add(() => request.delete(`/api/notes/${week}/${file}`));
+
+        await page.goto(`/${week}/${file}`, { waitUntil: 'domcontentloaded' });
+        const inlineTask = page.locator('inline-task');
+        await expect(inlineTask.locator('entity-mention[kind="person"][key="ada"]').getByText('Ada Test')).toBeVisible();
+        await expect(inlineTask.locator('entity-mention[kind="team"][key="testteam"]').getByText('Test Team')).toBeVisible();
+        await expect(inlineTask.getByText('about <draft> {{example}}', { exact: false })).toBeVisible();
+    } finally {
+        await cleanup.run();
+    }
+});
+
 // Regression: inline-task rendered in a note must reflect live task.done status,
 // not just the stale {{?id}} marker in the note file. If a task is closed via the
 // tasks page (which doesn't flip the note marker), the note should still show the

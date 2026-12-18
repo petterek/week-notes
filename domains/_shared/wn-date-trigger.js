@@ -110,12 +110,7 @@ export function attachDateTrigger(el) {
     }
 
     function insertValue(start, end, str) {
-        const val = el.value;
-        const before = val.slice(0, start);
-        const after = val.slice(end);
-        el.value = before + str + after;
-        const np = before.length + str.length;
-        try { el.selectionStart = el.selectionEnd = np; } catch (_) {}
+        el.setRangeText(str, start, end, 'end');
         el.dispatchEvent(new Event('input', { bubbles: true }));
         closePicker();
         el.focus();

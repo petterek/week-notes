@@ -72,6 +72,7 @@ week as `summarize.md`.
   - `Esc` → close modal
   - `Enter` in the input → navigate to the first result
   - Its navbar search control also opens the modal
+  - Search syntax help is a native disclosure; `gs.help` remembers its state.
   - Input is debounced 200 ms, then hits `/api/search`
   - `window.__openGlobalSearch(prefill?)` and
     `window.__closeGlobalSearch()` are exposed so other scripts can

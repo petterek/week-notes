@@ -84,6 +84,8 @@ Freeform markdown notes, one folder per ISO week.
   triggers this way (meetings via `meetings_service`).
   `max-rows` opts a `rows` editor into content-driven height, capped at that
   many visible rows with scrolling beyond the cap (instead of manual resizing).
+  This uses native CSS `field-sizing: content` and line-height units rather
+  than JavaScript measurements.
 - Inline create markers are converted by the editor, not the server:
   `await el.convert({ week, noteRef, meetingId, meetingSeriesId, agendaItemId, taskId, taskText, replaceWith })`
   creates entities through the injected services, gated by `features` —
@@ -125,6 +127,9 @@ Freeform markdown notes, one folder per ISO week.
 - Mentions render as `<entity-mention>` elements; legacy `.mention-link`
   anchors are also supported. `public/app-shell.js` bridges hover and
   selection events to the shared `<entity-callout>`.
+- Saved note task references render titles in `<inline-task>` using the
+  shared mention source and `linkEntityMentions`. Task titles stay literal
+  apart from mention chips.
 - After saving a note, call `syncMentions(content)` to auto-create
   people entries (skipped for tombstoned names).
 - Filenames: pass through `safeName` before touching disk.

@@ -88,10 +88,7 @@ export function attachMeetingShortcut(textarea) {
             const duration = Number.parseInt(wrap.querySelector('.m-duration').value, 10) || 60;
             const durationText = duration === 60 ? '' : ` ${duration}m`;
             const marker = `{{m:${title} @ ${date} ${start}${durationText}}}`;
-            const value = textarea.value;
-            textarea.value = value.slice(0, insertAt) + marker + value.slice(insertAt);
-            const caret = insertAt + marker.length;
-            textarea.setSelectionRange(caret, caret);
+            textarea.setRangeText(marker, insertAt, insertAt, 'end');
             close();
             textarea.focus();
             textarea.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
