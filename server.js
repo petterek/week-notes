@@ -5,6 +5,8 @@ const _core = require('./lib/core');
 const _dates = require('./lib/dates');
 const { HttpError, sendJson } = require('./lib/http');
 const createApiDocs = require('./routes/api-docs');
+const { createMcpRoute, createMcpTokenRoute, createMcpApprovalRoute } = require('./routes/mcp');
+const { createMcpApprovals } = require('./lib/mcp-approvals');
 
 // --- lifecycle diagnostics --------------------------------------------------
 // The server has been observed to "stop" without leaving a crash trace. These
@@ -52,7 +54,10 @@ const {
     startSearchWorker,
 } = _core;
 
-const deps = { core: _core, dates: _dates, rootDir: __dirname };
+const deps = { core: _core, dates: _dates, rootDir: __dirname, approvals: createMcpApprovals(_core) };
+const handleMcp = createMcpRoute(deps);
+const handleMcpToken = createMcpTokenRoute(deps);
+const handleMcpApproval = createMcpApprovalRoute(deps);
 
 // Order matters — most-specific / static first, then per-domain APIs, then page catch-alls.
 const handlers = [
@@ -83,6 +88,31 @@ const server = http.createServer(async (req, res) => {
     try {
         const url = new URL(req.url, `http://${req.headers.host}`);
         const pathname = decodeURIComponent(url.pathname);
+
+        if (pathname === '/mcp') {
+            await handleMcp(req, res);
+            return;
+        }
+        const mcpApprovalMatch = pathname.match(/^\/api\/contexts\/([^/]+)\/mcp-approvals$/);
+        if (mcpApprovalMatch) {
+            await handleMcpApproval(req, res, mcpApprovalMatch[1]);
+            return;
+        }
+        const mcpApprovalItemMatch = pathname.match(/^\/api\/contexts\/([^/]+)\/mcp-approvals\/([^/]+)$/);
+        if (mcpApprovalItemMatch) {
+            await handleMcpApproval(req, res, mcpApprovalItemMatch[1], mcpApprovalItemMatch[2]);
+            return;
+        }
+        const mcpTokenMatch = pathname.match(/^\/api\/contexts\/([^/]+)\/mcp-tokens$/);
+        if (mcpTokenMatch) {
+            await handleMcpToken(req, res, mcpTokenMatch[1]);
+            return;
+        }
+        const mcpTokenItemMatch = pathname.match(/^\/api\/contexts\/([^/]+)\/mcp-tokens\/([^/]+)$/);
+        if (mcpTokenItemMatch) {
+            await handleMcpToken(req, res, mcpTokenItemMatch[1], mcpTokenItemMatch[2]);
+            return;
+        }
 
         // First-run guard: if no contexts exist, force the user onto /welcome.
         if (listContexts().length === 0) {

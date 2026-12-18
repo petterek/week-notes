@@ -20,6 +20,8 @@ dedicated tab.
 - Bi-directional sync: each person in `people.json` gets a `teams[]`
   array listing team keys they belong to (denormalized via
   `_syncPeopleTeams`).
+- `planPeopleTeams` in `lib/save-effects.js` identifies those person
+  changes without mutating its inputs. The team route applies the plan.
 
 ---
 

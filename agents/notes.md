@@ -32,6 +32,10 @@ Freeform markdown notes, one folder per ISO week.
 
 - Storage helpers: `loadNotesMeta`, `saveNotesMeta`, `getMdFiles` in
   `lib/core.js`, using strict/atomic primitives in `lib/collection-store.js`.
+- `lib/save-effects.js` plans mention-created people, task closures from
+  note content, and task note-reference changes without mutating its inputs.
+  `syncMentions`, `/api/save` and `syncTaskNoteRefs` apply those plans.
+  Other save side effects are not covered by these planners.
 - APIs: `routes/api/notes.js` and note-save handlers in `routes/api/misc.js`.
 - The Notes page uploads local UTF-8 `.md` files into a chosen ISO week.
   `lib/note-import.js` validates the batch before writing, rejects literal
@@ -152,11 +156,16 @@ Freeform markdown notes, one folder per ISO week.
   reporting success, and recovery-file cleanup happens after that path
   completes. `getNoteMeta(week, file, { fresh: true })` is the write
   preflight when you need the latest on-disk state.
+- MCP note writes use the normal save route with a server-only approval
+  guard and preserve existing recovery files. Task closures and reference
+  changes require the task-write grant; new mention stubs require the
+  person side-effect grant. See `agents/mcp.md`.
 - Context switches no longer drop autosaves; only the legacy startup
   cleanup path still removes stale autosave files.
 
 ## Related
 
+- `mcp.md` — local MCP access and write approvals for saved notes.
 - `tasks.md` — tasks live alongside notes per week.
 - `people.md` — `@mentions` syncing.
 - `presentations.md` — slide rendering.

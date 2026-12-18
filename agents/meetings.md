@@ -109,6 +109,11 @@ Key fields:
 
 Route module: `routes/api/meetings.js`
 
+MCP meeting create/update requests use these routes after local approval.
+Keep the approval check after body parsing and before mutable reads; closed
+occurrences remain read-only. Creating people from mentions requires a
+separate side-effect grant. MCP does not expose lifecycle or delete actions.
+
 `POST /api/meetings` derives `end` from `start` + `durationMinutes` (or the
 context default) when `end` is omitted. Note markers
 `{{m:Title @ YYYY-MM-DD HH:MM[ Nm]}}` are converted to `{{m:?<id>}}` by the

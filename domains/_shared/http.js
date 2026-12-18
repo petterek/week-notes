@@ -35,6 +35,7 @@ export async function apiRequest(method, path, body, accept) {
     } else {
         _recent.clear();
     }
+    let cacheable = true;
     const exec = (async () => {
         const opts = { method, headers: {} };
         if (accept) opts.headers['Accept'] = accept;
@@ -43,6 +44,7 @@ export async function apiRequest(method, path, body, accept) {
             opts.body = JSON.stringify(body);
         }
         const r = await fetch(path, opts);
+        cacheable = !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(r.headers.get('Cache-Control') || '');
         const ct = r.headers.get('Content-Type') || '';
         if (!r.ok) {
             let detail;
@@ -58,10 +60,13 @@ export async function apiRequest(method, path, body, accept) {
     })();
     if (key) {
         _inFlight.set(key, exec);
-        exec.finally(() => { _inFlight.delete(key); });
-        const value = await exec;
-        _recent.set(key, { t: performance.now(), v: value });
-        return _clone(value);
+        try {
+            const value = await exec;
+            if (cacheable) _recent.set(key, { t: performance.now(), v: value });
+            return _clone(value);
+        } finally {
+            _inFlight.delete(key);
+        }
     }
     return exec;
 }

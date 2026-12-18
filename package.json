@@ -10,13 +10,17 @@
   },
   "type": "commonjs",
   "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "marked": "^17.0.5",
     "marked-emoji": "^2.0.3",
     "node-emoji": "^2.2.0",
-    "swagger-ui-dist": "^5.34.1"
+    "swagger-ui-dist": "^5.34.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "12.1.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.59.1",
     "ajv": "^8.17.1"
   }

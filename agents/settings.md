@@ -88,6 +88,18 @@ expandable `<details>` or tabbed regions.
 
 - Keyword-search index cache statistics
 
+### MCP
+
+- Generate and copy named local MCP tokens for the selected context.
+- Set note-search, note-read and collection-read permissions independently,
+  then edit or revoke individual tokens. Existing grants do not expand when
+  tools are added. The secret appears only on generation.
+- The MCP tab lists pending goal, note, task and meeting changes for local
+  approval or rejection, including related people and task changes. Refresh
+  to see new requests; they expire after ten minutes. Person creation from
+  mentions has its own side-effect grant, not a direct editing tool.
+- See [Local MCP](mcp.md) for authorization, token storage, and tool limits.
+
 ---
 
 ## API routes
