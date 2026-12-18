@@ -53,5 +53,11 @@ overrides the global 1100px constraint.
 
 - Register a new SPA route in `lib/page-routes.js`, not a second local
   route table in a browser component.
+- The shell intercepts fragment navigation with Chrome's Navigation API.
+  Use ordinary links or `window.spaNavigate()` instead of dispatching
+  `popstate` events yourself.
+- Native hash-only links do not reload the fragment. Views that use the
+  hash as state listen for `hashchange` while mounted. If the initial
+  fragment fails to load, the shell offers a retry at the current URL.
 - Fragments are replaced during navigation. Wire cross-page handlers
   once in the shell and keep component cleanup in `disconnectedCallback`.

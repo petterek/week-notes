@@ -46,24 +46,12 @@
  *                                  emitted on empty-cell dblclick (type='none') or after picking
  *                                  from the right-click context menu (type=<typeId>)
  */
-import { WNElement, html, unsafeHTML, escapeHtml } from './_shared.js';
+import { WNElement, html, unsafeHTML, escapeHtml, isoWeek } from './_shared.js';
 
 const DAY_NAMES_SHORT = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
 const DAY_NAMES = ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag'];
 
 function pad2(n) { return String(n).padStart(2, '0'); }
-
-function isoWeekOf(d) {
-    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    const dow = (t.getUTCDay() + 6) % 7;
-    t.setUTCDate(t.getUTCDate() - dow + 3);
-    const year = t.getUTCFullYear();
-    const jan4 = new Date(Date.UTC(year, 0, 4));
-    const jan4Dow = (jan4.getUTCDay() + 6) % 7;
-    const week1Mon = new Date(jan4);
-    week1Mon.setUTCDate(jan4.getUTCDate() - jan4Dow);
-    return Math.round((t - week1Mon) / (7 * 24 * 3600 * 1000)) + 1;
-}
 
 function parseDate(s) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
@@ -414,7 +402,7 @@ class WeekCalendar extends WNElement {
             let weekTag = '';
             if (d.weekday === 0) {
                 const dt = parseDate(d.iso);
-                if (dt) weekTag = `<span class="week-tag">Uke ${pad2(isoWeekOf(dt))}</span>`;
+                if (dt) weekTag = `<span class="week-tag">Uke ${isoWeek(dt).slice(-2)}</span>`;
             }
             return `<div class="${cls.join(' ')}" title="${escapeHtml(title)}">
                 <span class="day-label">${d.label}</span> <span class="day-num">${d.dayNum}.${d.monthNum}</span>${spName}${weekTag}

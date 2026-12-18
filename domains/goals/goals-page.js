@@ -16,7 +16,7 @@
  * Goals carry an optional `targetDate` (YYYY-MM-DD) and one of three
  * statuses: 'active', 'achieved', 'abandoned'.
  */
-import { WNElement, html, unsafeHTML, escapeHtml } from './_shared.js';
+import { WNElement, html, unsafeHTML, escapeHtml, readHashId } from './_shared.js';
 import '/components/feature-rich-text-area.js';
 import { renderRichText, RICH_TEXT_CSS } from '/services/_shared/wn-rich-text.js';
 
@@ -244,10 +244,10 @@ class GoalsPage extends WNElement {
     css() { return STYLES; }
 
     connectedCallback() {
+        this._selectedId = readHashId('#g-');
         super.connectedCallback();
         this._wire();
-        const m = (location.hash || '').match(/^#g-(.+)$/);
-        if (m) this._selectedId = decodeURIComponent(m[1]);
+        window.addEventListener('hashchange', this._onHashChange);
         if (!this._kbWired) {
             this._kbWired = true;
             this._onKey = this._onKey.bind(this);
@@ -257,11 +257,19 @@ class GoalsPage extends WNElement {
 
     disconnectedCallback() {
         super.disconnectedCallback && super.disconnectedCallback();
+        window.removeEventListener('hashchange', this._onHashChange);
         if (this._kbWired) {
             document.removeEventListener('keydown', this._onKey);
             this._kbWired = false;
         }
     }
+
+    _onHashChange = () => {
+        const id = readHashId('#g-');
+        if ((!id && location.hash) || id === this._selectedId) return;
+        this._selectedId = id;
+        this.requestRender();
+    };
 
     attributeChangedCallback(name, oldVal, newVal) {
         if (oldVal !== newVal) this.invalidateAwait();

@@ -1,5 +1,13 @@
 # 📜 Changelog
 
+### 2026-12-18 (v5.17)
+
+- `@omtaler` i oppgaver som vises i notater, er nå klikkbare og viser navnet på personen, teamet eller firmaet.
+- Nettleserens tilbake- og fremknapper gjenoppretter side og anker. Hvis en side ikke lastes ved oppstart, kan du prøve på nytt uten å miste adressen.
+- Søkehjelpen kan åpnes med tastaturet og husker om den var åpen. Notatfelt med høydegrense bruker nettleserens egen størrelsestilpasning.
+- Kalenderen bruker `Temporal` til ukeberegning. Appen krever en nettleser med støtte for `Temporal` og Navigation API.
+- Dokumenterte hvordan agenter bruker GitHub Issues og hvor prosjektdokumentasjonen ligger.
+
 ### 2026-12-15 (v5.16)
 
 - **Importer notater:** velg én eller flere `.md`-filer fra datamaskinen og importer dem til ønsket uke i konteksten du har åpen. Importen overskriver ikke eksisterende notater.

@@ -250,81 +250,84 @@
     (function(){
         var content = document.getElementById('content');
         if (!content) return;
+        var spaRequest = {};
 
         function fragmentFor(pathname) {
             var route = resolveRoute(pathname);
             return route && route.fragment ? route.fragment : null;
         }
 
-        function applyFragment(html, pushPath) {
+        function applyFragment(html) {
             var titleMatch = html.match(/<title>([^<]*)<\/title>/i);
             if (titleMatch) {
                 document.title = titleMatch[1];
                 html = html.replace(titleMatch[0], '');
             }
-            if (pushPath) {
-                history.pushState({ spa: true }, '', pushPath);
-            }
             content.innerHTML = html;
             document.dispatchEvent(new CustomEvent('spa:navigated', { detail: { path: location.pathname } }));
         }
 
-        function navigate(pathname, push) {
-            var parsed;
-            try {
-                parsed = new URL(pathname, location.href);
-            } catch (_) {
-                window.location.href = pathname;
-                return;
-            }
-            var frag = fragmentFor(parsed.pathname);
-            if (!frag) {
-                window.location.href = parsed.href;
-                return;
-            }
-            fetch(frag, { headers: { 'Accept': 'text/html' } })
-                .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-                .then(function(html){ applyFragment(html, push ? (parsed.pathname + parsed.search + parsed.hash) : null); })
-                .catch(function(){ window.location.href = parsed.href; });
+        async function loadFragment(fragment, signal) {
+            var response = await fetch(fragment, { signal, headers: { 'Accept': 'text/html' } });
+            if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + fragment);
+            var html = await response.text();
+            signal.throwIfAborted();
+            applyFragment(html);
         }
 
-        document.addEventListener('click', function(e){
-            if (e.defaultPrevented) return;
-            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            var a = e.target.closest && e.target.closest('a[href]');
-            if (!a) return;
-            if (a.target && a.target !== '' && a.target !== '_self') return;
-            var url;
-            try { url = new URL(a.href, location.href); } catch (_) { return; }
-            if (url.origin !== location.origin) return;
-            if (a.hasAttribute('download')) return;
-            if (!fragmentFor(url.pathname)) return;
-            e.preventDefault();
-            navigate(url.pathname + url.search + url.hash, true);
-        });
-
-        window.addEventListener('popstate', function(){
-            navigate(location.pathname + location.search + location.hash, false);
+        var initialLoad = new AbortController();
+        window.navigation.addEventListener('navigate', function(event){
+            if (!event.canIntercept || event.navigationType === 'reload' ||
+                event.downloadRequest !== null || event.formData) return;
+            // History state updates inside a page are not fragment navigations.
+            if (!event.sourceElement && event.info !== spaRequest && event.navigationType !== 'traverse') return;
+            if (event.hashChange && event.info !== spaRequest) return;
+            var fragment = fragmentFor(new URL(event.destination.url).pathname);
+            if (!fragment) return;
+            initialLoad.abort();
+            event.intercept({
+                async handler() {
+                    try {
+                        await loadFragment(fragment, event.signal);
+                    } catch (error) {
+                        if (event.signal.aborted) return;
+                        console.error('Could not load page fragment', error);
+                        location.reload();
+                    }
+                },
+            });
         });
 
         window.spaNavigate = function(pathname){
+            var url;
             try {
-                var u = new URL(pathname, location.href);
-                if (u.origin !== location.origin) return false;
-                if (!fragmentFor(u.pathname)) return false;
-                navigate(u.pathname + u.search + u.hash, true);
-                return true;
+                url = new URL(pathname, location.href);
             } catch (_) {
                 return false;
             }
+            if (url.origin !== location.origin || !fragmentFor(url.pathname)) return false;
+            window.navigation.navigate(url.href, { info: spaRequest, history: 'push' });
+            return true;
         };
         window.SPA = window.SPA || {};
         window.SPA.navigate = window.spaNavigate;
 
         function hydrate(){
-            if (content.children.length === 0 && content.textContent.trim() === '') {
-                navigate(location.pathname + location.search + location.hash, false);
-            }
+            if (initialLoad.signal.aborted || content.children.length || content.textContent.trim()) return;
+            var fragment = fragmentFor(location.pathname);
+            if (!fragment) return;
+            loadFragment(fragment, initialLoad.signal).catch(function(error){
+                if (initialLoad.signal.aborted) return;
+                console.error('Could not load initial page fragment', error);
+                var message = document.createElement('p');
+                message.setAttribute('role', 'alert');
+                message.textContent = 'Kunne ikke laste siden.';
+                var retry = document.createElement('button');
+                retry.type = 'button';
+                retry.textContent = 'Prøv igjen';
+                retry.addEventListener('click', function(){ location.reload(); }, { once: true });
+                content.replaceChildren(message, retry);
+            });
         }
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', hydrate);

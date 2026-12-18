@@ -82,6 +82,9 @@ const DEFAULT_MTG_MIN = ${getDefaultMeetingMinutes()};
 
 ## Time picker
 
+- Browser ISO-week math uses `Temporal.PlainDate` via `/components/_shared.js`.
+  Calendar “today” uses the local date; existing `Date` inputs to `isoWeek`
+  use the UTC date. Server date helpers are separate.
 - **Do not** use `<input type="time">` — Chrome ignores `step` for
   the spinner UI.
 - Hour `<select>` 00-23 + minute `<select>` 00,05,…,55 wrapped in

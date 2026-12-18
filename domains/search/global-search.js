@@ -48,15 +48,18 @@ function ensureStyles() {
         global-search .gs-input { flex: 1; font-size: 1.05em; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-strong); outline: none; }
         global-search .gs-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
         global-search .gs-close { background: none; border: none; font-size: 1.3em; cursor: pointer; color: var(--text-muted); }
-        global-search .gs-toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+        global-search .gs-controls { display: grid; margin-bottom: 10px; }
+        global-search .gs-toolbar { grid-area: 1 / 1; align-self: start; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-inline-end: 6em; }
+        global-search .gs-help-disclosure { grid-area: 1 / 1; pointer-events: none; }
         global-search .gs-filter { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8em; padding: 3px 8px; border-radius: 12px; border: 1px solid var(--border-soft); background: var(--surface); color: var(--text-muted); cursor: pointer; user-select: none; transition: all .15s; }
         global-search .gs-filter:hover { border-color: var(--accent); color: var(--text); }
         global-search .gs-filter.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 600; }
         global-search .gs-filter .gs-f-count { font-weight: 400; opacity: 0.7; }
-        global-search .gs-help-toggle { font-size: 0.8em; color: var(--text-subtle); cursor: pointer; margin-left: auto; user-select: none; }
+        global-search .gs-help-toggle { font-size: 0.8em; color: var(--text-subtle); cursor: pointer; margin-inline-start: auto; width: max-content; min-height: 24px; align-content: center; user-select: none; pointer-events: auto; }
         global-search .gs-help-toggle:hover { color: var(--accent); }
-        global-search .gs-help { display: none; background: var(--surface); border: 1px solid var(--border-faint); border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; font-size: 0.82em; color: var(--text-muted); line-height: 1.6; }
-        global-search .gs-help.open { display: block; }
+        global-search .gs-help-disclosure[open] { grid-row: 1 / 3; display: grid; grid-template-rows: subgrid; }
+        global-search .gs-help-toggle { justify-self: end; align-self: start; }
+        global-search .gs-help { background: var(--surface); border: 1px solid var(--border-faint); border-radius: 8px; padding: 12px 16px; margin-top: 10px; font-size: 0.82em; color: var(--text-muted); line-height: 1.6; pointer-events: auto; }
         global-search .gs-help table { width: 100%; border-collapse: collapse; }
         global-search .gs-help th { text-align: left; font-weight: 600; color: var(--text); padding: 2px 8px 2px 0; white-space: nowrap; }
         global-search .gs-help td { padding: 2px 0; }
@@ -106,16 +109,18 @@ class GlobalSearch extends WNElement {
                             autocomplete="off" />
                         <button class="gs-close" title="Lukk (Esc)" type="button">✕</button>
                     </div>
-                    <div class="gs-toolbar" id="gsToolbar">
+                    <div class="gs-controls">
+                      <div class="gs-toolbar" id="gsToolbar">
                         <button type="button" class="gs-filter active" data-gs-type="all">Alle</button>
                         <button type="button" class="gs-filter" data-gs-type="note">📝 Notater</button>
                         <button type="button" class="gs-filter" data-gs-type="task">✅ Oppgaver</button>
                         <button type="button" class="gs-filter" data-gs-type="meeting">📅 Møter</button>
                         <button type="button" class="gs-filter" data-gs-type="person">👤 Personer</button>
                         <button type="button" class="gs-filter" data-gs-type="result">🏁 Resultater</button>
-                        <span class="gs-help-toggle" id="gsHelpToggle" title="Søkehjelp">❓ Hjelp</span>
-                    </div>
-                    <div class="gs-help" id="gsHelp">
+                      </div>
+                      <details class="gs-help-disclosure">
+                        <summary class="gs-help-toggle">❓ Hjelp</summary>
+                        <div class="gs-help">
                         <table>
                             <tr><th>Flere ord</th><td>Implisitt <code>AND</code> — alle ord må finnes</td></tr>
                             <tr><th><code>OR</code></th><td><code>arena OR kelvin</code> — ett av ordene</td></tr>
@@ -124,6 +129,8 @@ class GlobalSearch extends WNElement {
                             <tr><th><code>"frase"</code></th><td><code>"lage sak"</code> — eksakt ordrekkefølge</td></tr>
                             <tr><th><code>( )</code></th><td><code>(arena OR kelvin) AND migrering</code> — gruppering</td></tr>
                         </table>
+                        </div>
+                      </details>
                     </div>
                     <div id="gsResults" class="gs-results"></div>
                     <div class="gs-hint">↵ åpne første · Esc lukk · / eller Ctrl+K åpne</div>
@@ -137,19 +144,17 @@ class GlobalSearch extends WNElement {
         const resultsEl = this.querySelector('#gsResults');
         const closeBtn = this.querySelector('.gs-close');
         const toolbar = this.querySelector('#gsToolbar');
-        const helpToggle = this.querySelector('#gsHelpToggle');
-        const helpPanel = this.querySelector('#gsHelp');
+        const help = this.querySelector('.gs-help-disclosure');
 
         // Type filter state
         let activeFilter = 'all';
         let lastRawData = [];
 
         // Help toggle
-        helpToggle.addEventListener('click', () => {
-            helpPanel.classList.toggle('open');
-            try { localStorage.setItem('gs.help', helpPanel.classList.contains('open') ? '1' : '0'); } catch {}
+        help.addEventListener('toggle', () => {
+            try { localStorage.setItem('gs.help', help.open ? '1' : '0'); } catch {}
         });
-        try { if (localStorage.getItem('gs.help') === '1') helpPanel.classList.add('open'); } catch {}
+        try { help.open = localStorage.getItem('gs.help') === '1'; } catch {}
 
         // Filter buttons
         toolbar.addEventListener('click', (e) => {

@@ -140,11 +140,7 @@ function caretCoords(ta) {
 // move caret to end of replacement, and dispatch 'input' so listeners
 // (preview, dirty marker, …) react.
 export function replaceRange(ta, start, end, replacement) {
-    const before = ta.value.slice(0, start);
-    const after = ta.value.slice(end);
-    ta.value = before + replacement + after;
-    const caret = before.length + replacement.length;
-    try { ta.setSelectionRange(caret, caret); } catch (_) {}
+    ta.setRangeText(replacement, start, end, 'end');
     ta.dispatchEvent(new Event('input', { bubbles: true }));
 }
 

@@ -12,42 +12,12 @@
  *
  * Property: element.settings = {...}
  */
-import { WNElement, html, unsafeHTML } from './_shared.js';
+import { WNElement, html, unsafeHTML, isoWeekForDate, isoWeekMonday, shiftIsoWeek } from './_shared.js';
 import { renderRichText, RICH_TEXT_CSS } from '/services/_shared/wn-rich-text.js';
 import { meetingPopupFeatures } from '/components/meeting-popup.js';
 import './meeting-edit.js';
 
 const MONTH_NAMES = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
-
-function pad2(n) { return String(n).padStart(2, '0'); }
-
-function isoWeekFromDate(d) {
-    d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    const day = d.getUTCDay() || 7;
-    d.setUTCDate(d.getUTCDate() + 4 - day);
-    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-    return d.getUTCFullYear() + '-W' + pad2(weekNo);
-}
-
-function isoWeekMonday(yw) {
-    const m = /^(\d{4})-W(\d{2})$/.exec(yw || '');
-    if (!m) return null;
-    const year = +m[1], week = +m[2];
-    const jan4 = new Date(Date.UTC(year, 0, 4));
-    const jan4Day = jan4.getUTCDay() || 7;
-    const week1Mon = new Date(jan4);
-    week1Mon.setUTCDate(jan4.getUTCDate() - (jan4Day - 1));
-    const monday = new Date(week1Mon);
-    monday.setUTCDate(week1Mon.getUTCDate() + (week - 1) * 7);
-    return monday;
-}
-
-function shiftWeek(yw, delta) {
-    const m = isoWeekMonday(yw); if (!m) return yw;
-    m.setUTCDate(m.getUTCDate() + 7 * delta);
-    return isoWeekFromDate(m);
-}
 
 function addMinutes(hhmm, mins) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || ''); if (!m) return hhmm;
@@ -59,11 +29,11 @@ function addMinutes(hhmm, mins) {
 
 function weekLabel(yw) {
     const monday = isoWeekMonday(yw); if (!monday) return yw;
-    const sunday = new Date(monday); sunday.setUTCDate(monday.getUTCDate() + 6);
-    const sm = MONTH_NAMES[monday.getUTCMonth()];
-    const em = MONTH_NAMES[sunday.getUTCMonth()];
-    const sd = monday.getUTCDate(), ed = sunday.getUTCDate();
-    if (monday.getUTCMonth() === sunday.getUTCMonth()) return sd + '.–' + ed + '. ' + em;
+    const sunday = monday.add({ days: 6 });
+    const sm = MONTH_NAMES[monday.month - 1];
+    const em = MONTH_NAMES[sunday.month - 1];
+    const sd = monday.day, ed = sunday.day;
+    if (monday.month === sunday.month) return sd + '.–' + ed + '. ' + em;
     return sd + '. ' + sm + ' – ' + ed + '. ' + em;
 }
 
@@ -137,10 +107,10 @@ class WeekNotesCalendar extends WNElement {
     css() { return STYLES; }
 
     connectedCallback() {
-        this._week = this.getAttribute('week') || this._weekFromUrl() || isoWeekFromDate(new Date());
+        this._week = this.getAttribute('week') || this._weekFromUrl() || isoWeekForDate(Temporal.Now.plainDateISO());
         super.connectedCallback();
         this._onSpa = () => {
-            const w = this._weekFromUrl() || isoWeekFromDate(new Date());
+            const w = this._weekFromUrl() || isoWeekForDate(Temporal.Now.plainDateISO());
             if (w !== this._week) { this._week = w; this._refresh(); }
         };
         document.addEventListener('spa:navigated', this._onSpa);
@@ -153,7 +123,7 @@ class WeekNotesCalendar extends WNElement {
     attributeChangedCallback(name, oldV, newV) {
         if (oldV === newV) return;
         if (name === 'week') {
-            this._week = newV || isoWeekFromDate(new Date());
+            this._week = newV || isoWeekForDate(Temporal.Now.plainDateISO());
         }
         if (name !== 'settings') this.invalidateAwait();
         super.attributeChangedCallback(name, oldV, newV);
@@ -197,10 +167,8 @@ class WeekNotesCalendar extends WNElement {
                 try {
                     const monday = isoWeekMonday(this._week);
                     if (!monday) return [];
-                    const sunday = new Date(monday);
-                    sunday.setUTCDate(monday.getUTCDate() + 6);
-                    const fmt = d => d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
-                    const res = await fetch(`/api/calendar-activity?start=${fmt(monday)}&end=${fmt(sunday)}`);
+                    const sunday = monday.add({ days: 6 });
+                    const res = await fetch(`/api/calendar-activity?start=${monday.toString()}&end=${sunday.toString()}`);
                     if (!res.ok) return [];
                     return await res.json();
                 } catch (_) { return []; }
@@ -232,7 +200,7 @@ class WeekNotesCalendar extends WNElement {
                         <button type="button" data-nav="prev" title="Forrige uke">‹</button>
                         <button type="button" data-nav="today">I dag</button>
                         <button type="button" data-nav="next" title="Neste uke">›</button>
-                        <a href="/calendar/all" data-link class="all-ctx-link" title="Vis alle kontekster">🌐</a>
+                        <a href="/calendar/all" class="all-ctx-link" title="Vis alle kontekster">🌐</a>
                     </div>
                 </div>
                 <div class="overlay" data-create-panel>
@@ -316,10 +284,8 @@ class WeekNotesCalendar extends WNElement {
         if (!cal) return;
         const monday = isoWeekMonday(this._week);
         if (monday) {
-            const sunday = new Date(monday); sunday.setUTCDate(monday.getUTCDate() + 6);
-            const fmt = d => d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
-            cal.setAttribute('start-date', fmt(monday));
-            cal.setAttribute('end-date', fmt(sunday));
+            cal.setAttribute('start-date', monday.toString());
+            cal.setAttribute('end-date', monday.add({ days: 6 }).toString());
         }
         this._propagateSettings();
         const eventTypes = (types || []).map(t => ({
@@ -344,17 +310,6 @@ class WeekNotesCalendar extends WNElement {
                 return;
             }
             if (ev.target.closest('[data-import-confirm]')) { this._confirmImport(); return; }
-
-            const spaLink = ev.target.closest('[data-link]');
-            if (spaLink) {
-                ev.preventDefault();
-                const href = spaLink.getAttribute('href');
-                if (href && window.history) {
-                    window.history.pushState(null, '', href);
-                    window.dispatchEvent(new PopStateEvent('popstate'));
-                }
-                return;
-            }
 
             if (ev.target.closest('[data-overlay-close]')) {
                 const overlay = root.querySelector('[data-create-panel]');
@@ -667,9 +622,9 @@ class WeekNotesCalendar extends WNElement {
 
     _onNav(nav) {
         let target = this._week;
-        if (nav === 'prev') target = shiftWeek(this._week, -1);
-        else if (nav === 'next') target = shiftWeek(this._week, +1);
-        else if (nav === 'today') target = isoWeekFromDate(new Date());
+        if (nav === 'prev') target = shiftIsoWeek(this._week, -1);
+        else if (nav === 'next') target = shiftIsoWeek(this._week, +1);
+        else if (nav === 'today') target = isoWeekForDate(Temporal.Now.plainDateISO());
         if (target === this._week) return;
         this._week = target;
         this._refresh();

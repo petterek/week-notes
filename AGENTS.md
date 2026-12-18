@@ -16,7 +16,7 @@ structured weekly notes, tasks, people, meetings and results across
 multiple isolated **contexts** (each context = its own git repo under
 `data/<ctx>/`).
 
-Vibe-coded. No specs, no tickets. Features grow organically.
+Features grow organically; specs and implementation tickets are tracked in GitHub Issues.
 
 Stack:
 - Node.js (no framework, raw `http` module)
@@ -28,6 +28,22 @@ Stack:
 - Slides via `reveal.js` (CDN)
 - No build step, no bundler, no TypeScript
 - Storage = plain JSON + markdown files on disk
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Specs and implementation tickets live in GitHub Issues. Before tracker operations, read `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Before triaging or labelling issues, read the role mapping in `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Use a single root glossary and ADR directory. Before domain exploration or specification work, read `docs/agents/domain.md`.
 
 ---
 
@@ -326,12 +342,18 @@ do not retain a read-modify-write snapshot across another `await`.
 - `/app-shell.js` owns SPA navigation and document-level event handlers,
   including entity callouts, search selection, summaries and shortcuts.
   Keep query strings, anchors, and the `spa:navigated` event intact.
+- SPA routing uses the browser Navigation API; use ordinary links or
+  `window.spaNavigate()`. Hash-driven views handle native `hashchange`.
+- Browser date helpers use `Temporal.PlainDate`; keep their UTC `Date`
+  inputs distinct from the calendar's local “today”.
 - `/service-registry.js` is an ES module loaded before component modules.
   Preserve `window['week-note-services']`, `window.WeekNoteServices`,
   `window.mePersonKey`, and the `week-note-services:ready` event.
 - The entity-callout bridge must move with the shell, not just the SPA
   router. Detached documents still need their own component registrations;
   `domains/_shared/wn-markdown-preview.js` handles those.
+- Inline task titles in rendered notes use `linkEntityMentions` on escaped
+  text so task titles never expand nested note markers.
 - Person links open `window.openPersonViewModal(key)` without changing the
   current URL. Direct URLs and modified clicks retain `/person/:key`.
   The modal reuses `<people-page standalone person-key="…">`; keep

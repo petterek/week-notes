@@ -20,7 +20,12 @@
  * The task text is fetched lazily from /api/tasks (one fetch shared
  * across instances on the page).
  */
-import { WNElement, html } from './_shared.js';
+import { WNElement, escapeHtml, html, linkEntityMentions, unsafeHTML } from './_shared.js';
+import { createMentionSource } from '/components/wn-mention-source.js';
+
+const mentionSource = createMentionSource({
+    serviceFor: key => window['week-note-services']?.[`${key}_service`],
+});
 
 const STYLES = `
     :host {
@@ -108,18 +113,27 @@ class InlineTask extends WNElement {
     }
 
     attributeChangedCallback(name, oldVal, newVal) {
-        if (name === 'task-id' && oldVal !== newVal) this.invalidateAwait('task');
+        if (name === 'task-id' && oldVal !== newVal) this.invalidateAwait('taskData');
         super.attributeChangedCallback(name, oldVal, newVal);
     }
 
     loadData() {
         const id = this.getAttribute('task-id') || '';
         return {
-            task: () => id ? loadTaskMap().then(map => map[id] || null) : Promise.resolve(null),
+            taskData: async () => {
+                const task = id ? (await loadTaskMap())[id] : null;
+                if (!task?.text?.includes('@')) return { task };
+                try {
+                    return { task, mentions: await mentionSource.loadAll() };
+                } catch (error) {
+                    console.warn('Kunne ikke laste omtaler for oppgaven:', error);
+                    return { task };
+                }
+            },
         };
     }
 
-    render({ task = null, _loading = false } = {}) {
+    render({ taskData: { task, mentions } = {}, _loading = false } = {}) {
         const id = this.getAttribute('task-id') || '';
         const attrState = (this.getAttribute('state') || 'open') === 'done' ? 'done' : 'open';
         const isDeleted = !!(task && task.deleted);
@@ -129,13 +143,16 @@ class InlineTask extends WNElement {
         const state = isDeleted ? 'deleted' : liveState;
         const checked = state === 'done' ? 'checked' : '';
         const text = task ? (task.text || '') : (_loading && id ? '…' : '');
+        const titleHtml = mentions
+            ? unsafeHTML(linkEntityMentions(escapeHtml(text), mentions.people, mentions.companies, mentions.teams))
+            : text;
         const suffix = isDeleted ? ' (slettet)' : '';
         const cb = isDeleted
             ? html`<input type="checkbox" disabled aria-label="Slettet oppgave" />`
             : html`<input type="checkbox" ${checked} aria-label="${state === 'done' ? 'Gjenåpne oppgave' : 'Lukk oppgave'}" />`;
         return html`<span class="wrap ${state}" title="${isDeleted ? 'Denne oppgaven er slettet' : ''}">
             ${cb}
-            <span class="text">${text}${suffix}</span>
+            <span class="text">${titleHtml}${suffix}</span>
             <span class="err" hidden></span>
         </span>`;
     }
