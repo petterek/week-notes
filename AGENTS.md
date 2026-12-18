@@ -646,8 +646,10 @@ do not retain a read-modify-write snapshot across another `await`.
   agenda notes, safe retries and complete meeting-series Markdown).
 - Release tag: `v5.16` → `378f493` (Markdown note import from
   local files into a chosen week).
-- Latest release tag: `v5.17` → `6522eb6` (task mention rendering,
+- Release tag: `v5.17` → `6522eb6` (task mention rendering,
   browser navigation and keyboard-accessible search help).
+- Latest release tag: `v5.18` → `2ade8f4` (local MCP access with
+  token permissions and approved writes).
 
 ---
 
