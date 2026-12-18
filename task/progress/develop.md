@@ -68,3 +68,20 @@
 - Developer: `and metings`
 - Agent (summary): Implemented and tested the MCP reads and approved writes.
 - Developer: `commit and release`
+
+## 2026-12-18T15:22:56+01:00
+
+- Session: `82b60ad2-60af-4d94-adc4-b51b599f1db7`
+- Branch: `develop`; release base: `main`
+- Tested code: `55a6b882115fd7aa1f4f2210cbc0d9bae67d73cd`
+- Git author email: `<REDACTED>`
+- Purpose: Record the published v5.18 release. No Jira ticket was provided.
+- Status: PR #3 was merged as `2ade8f4` and the annotated tag and GitHub
+  release `v5.18` were published. The previous entry's pending-release
+  status is superseded. The tag-list update is committed but remains
+  local until this branch is pushed.
+- Validation: `npm test -- --reporter=dot` passed all 226 tests on the
+  recorded commit. No standalone security audit or cross-browser suite
+  was run.
+- Handoff: Publish the tag-list update. Restart the running server only
+  when requested; its current process predates the MCP write changes.
